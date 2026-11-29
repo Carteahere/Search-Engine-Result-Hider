@@ -92,7 +92,7 @@ function makeWcApi() {
     .map((n) => extractFn(src, n)).join('\n') + '\nreturn { escapeWildcardPart, wildcardToRegex, parsePrefixedRegexRule, ruleToRegex, compileRuleRegex, safeRegexTest };')();
 }
 // 规则索引/校验沙箱, setCR 用于手工构造索引
-function makeRulesApi() {
+function makeRulesApi(text = src, skip = []) {
   const fns = ['hostLabelToASCII', 'toASCIIHostname', 'punycodeDecodeLabel', 'toUnicodeHostname', 'toASCIIUrl', 'safeRegexTest', 'safeDecodeURIComponent', 'decodeUrlForMatch', 'redirectsEnabled', 'stripRuleComment', 'getInvalidRegexFlags', 'parseConditionPart',
     'tokenizeCondExpr', 'parseCondExprTokens', 'analyzeCondExpr', 'foldCondExpr',
     'evalDynamicLeaf', 'evalCondAST', 'extractBalancedParens', 'findIfOccurrences', 'stripIfConditions',
@@ -101,8 +101,8 @@ function makeRulesApi() {
     'escapeWildcardPart', 'wildcardToRegex', 'normalizeHostCandidate', 'matchWildcardDomainPattern',
     'compileRuleRegex', 'checkDynamicConditions', 'matchDomainEntryType', 'buildRuleIndex', 'newCompiledRules',
     'extractIfConditions', 'validateCondition', 'analyzeRule', 'validateRule', 'cachedAnalyzeRule',
-    'checkRuleMatchOptimized', 'isLocalEntry', 'isEngineHost', 'hasBareRegexSlash',
-  ].map((n) => extractFn(src, n));
+    'checkRuleMatchOptimized', 'isLocalEntry', 'isEngineHost', 'hasBareRegexSlash', 'findYamlFrontmatterRange', 'dbgWarn',
+  ].filter((n) => !skip.includes(n)).map((n) => extractFn(text, n));
   return new Function(`${SERH_CONSTS.flags}\n${SERH_CONSTS.lang}\n${SERH_T_FN}\nlet compiledRules; let _rulesRevision = 0; let _rulesFingerprint = '[]';
 ${ENGINE_HOST_SRC}
 const validationCache = new Map();
@@ -708,6 +708,25 @@ assert('规则-058: Lite三方合并保留YAML frontmatter首尾---且只合并�
   const range = findFm(lines);
   const kept = lines.filter((_, i) => !(range && i >= range.start && i <= range.end)).map((l) => l.trim()).filter((l) => l.length > 0);
   assert('规则-056: 规则自检识别YAML frontmatter范围且仅跳过元数据行', !!range && range.start === 0 && range.end === 5 && JSON.stringify(kept) === JSON.stringify(['*://a.com/*']) && findFm(['*://a.com/*']) === null && !!findFm(['  ', '---', 'a: b', '...', 'x']) && findFm(['---', 'a: b']) === null);
+}
+
+// 修复留档: buildRuleIndex匹配索引跳过本地rules前导frontmatter行, title等元数据不再混入幽灵屏蔽规则(主版lite同步, 规则-059)
+{
+  const api = makeRulesApi();
+  api.setState(['---', 'title: AdBlock', 'note: 保留', '---', '*://*.a.com/*'], []);
+  api.buildRuleIndex();
+  const ghost = api.checkRuleMatchOptimized('https://other.com/x', 'other.com', 'adblock', '', ['other.com']);
+  const body = api.checkRuleMatchOptimized('https://x.a.com/y', 'x.a.com', '', '', ['x.a.com', 'a.com']);
+  assert('规则-059: 主版本地frontmatter行不进入匹配索引且正文规则仍生效', !ghost.blocked && body.blocked && body.rule === '*://*.a.com/*', { ghost, body });
+}
+{
+  const liteSrc = fs.readFileSync(['', 'other'].map((d) => path.join(scriptDir, d, 'Lite.user.js')).find((p) => fs.existsSync(p)), 'utf8');
+  const liteApi = makeRulesApi(liteSrc, ['isLocalEntry']);
+  liteApi.setState(['---', 'title: AdBlock', 'note: 保留', '---', '*://*.a.com/*'], []);
+  liteApi.buildRuleIndex();
+  const liteGhost = liteApi.checkRuleMatchOptimized('https://other.com/x', 'other.com', 'adblock', '', ['other.com']);
+  const liteBody = liteApi.checkRuleMatchOptimized('https://x.a.com/y', 'x.a.com', '', '', ['x.a.com', 'a.com']);
+  assert('规则-060: lite版本地frontmatter行不进入匹配索引且正文规则仍生效', !liteGhost.blocked && liteBody.blocked && liteBody.rule === '*://*.a.com/*', { ghost: liteGhost, body: liteBody });
 }
 
 // 易错: 优先级依赖规则拼接顺序, getRuleKey 以去注释正文为键会合并重复行
