@@ -3,7 +3,7 @@
 // @name:zh-CN   搜索引擎结果屏蔽器 Lite
 // @name:en      Search Engine Result Hider Lite
 // @namespace    https://github.com/Carteahere
-// @version      8.9.4
+// @version      8.9.5
 // @description        支持正则的搜索结果屏蔽工具。Lite版移除了WebDAV同步/规则订阅/引擎订阅等联网功能。
 // @description:zh-CN  支持正则的搜索结果屏蔽工具。Lite版移除了WebDAV同步/规则订阅/引擎订阅等联网功能。
 // @description:en     A search result blocking tool that supports regular expressions. The Lite version removes networking features including WebDAV Sync / Rule Subscription / Engine Subscription.
@@ -407,8 +407,7 @@
   function preserveSpaceCss(def) {
     const ps = normalizePreserveSpace(def && def.preserveSpace);
     if (!ps) return '';
-    if (!ps.container) { dbgWarn('preserveSpace: 未设置 container，占位规则已忽略'); return ''; }
-    return ps.container + ' { min-height: ' + ps.height + '; }';
+    return (ps.container || 'body') + ' { min-height: ' + ps.height + '; }';
   }
   function normalizeSiteList(value) {
     const raw = Array.isArray(value) ? value : (typeof value === 'string' ? value.split(/[\s,]+/) : []);
@@ -2570,12 +2569,13 @@
       if (compileRuleRegex._memo) compileRuleRegex._memo.clear();
     }
     compiledRules = newCompiledRules(); compiledRules.contentSignature = contentSignature;
-    const allRules = currentConfig.rules;
+    const allRules = currentConfig.rules; const fmRange = findYamlFrontmatterRange(currentConfig.rules);
     const hlSets = {domains: compiledRules.highlightDomains, condDomains: compiledRules.highlightConditionalDomains, urls: compiledRules.highlightUrls, titles: compiledRules.highlightTitles, texts: compiledRules.highlightTexts, condRules: compiledRules.highlightConditionalRules};
     const wlSets = {domains: compiledRules.whitelistDomains, condDomains: compiledRules.whitelistConditionalDomains, urls: compiledRules.whitelistUrlPatterns, titles: compiledRules.whitelistTitlePatterns, texts: compiledRules.whitelistTextPatterns, condRules: compiledRules.whitelistConditionalRules};
     const blSets = {domains: compiledRules.domains, condDomains: compiledRules.conditionalDomains, urls: compiledRules.urls, titles: compiledRules.titles, texts: compiledRules.texts, condRules: compiledRules.conditionalRules};
 
     allRules.forEach((rule, ruleIndex) => {
+      if (fmRange && ruleIndex >= fmRange.start && ruleIndex <= fmRange.end) return;
       if (typeof rule !== 'string') { dbgWarn('非字符串规则项, 已跳过:', rule); return; }
       rule = stripRuleComment(rule.trim()); if (!rule) return; let ruleValid = true;
       try {
