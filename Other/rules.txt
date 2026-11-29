@@ -1,14 +1,13 @@
 ---
 title: 推荐规则
-date: 2026-11-26
-draft: false
-note: 可能含大量误杀 仅供参考
+date: 2026-11-30
+note: 可能误杀 仅供参考
 ---
 # 正则
+/^https:\/\/pcedu\.pconline\.com\.cn\/\d{1,5}\/\d{1,15}\.html$/i
 /^https?:\/\/[^\s"<>]+\.doc(?:[?#].*)?$/i
 /^https?:\/\/[^\s"<>]+\.pdf(?:[?#].*)?$/i
 /^https?:\/\/[^\s"<>]+\.xlsx?(?:[?#].*)?$/i
-/^https:\/\/pcedu\.pconline\.com\.cn\/\d{1,5}\/\d{1,15}\.html$/i
 # 标题-摘要
 text/.*一句话总结.*/
 text/.*暂无购买权限.*/
@@ -789,6 +788,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.ruanpu.net/*
 *://*.ruiwen.com/*
 *://*.rulel.com/*
+*://*.s1b2.com/*
 *://*.s1si.com/*
 *://*.sama-vdrc.ch/*
 *://*.santaitu.com/*
@@ -982,4 +982,3 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.zn50.cc/*
 *://*.zsbaocheng.net/*
 *://*.zzzyk.com.cn/*
-*://8.217.118.4/*
