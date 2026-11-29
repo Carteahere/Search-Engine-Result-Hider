@@ -42,7 +42,7 @@ Commands that can be written for `root`:
 | `name` | string | Only used for engine remarks, useless in the script |
 | `priority` | number | Engine matching priority, the larger the value, the higher the priority |
 | `delay` | boolean \| number | Script startup delay, when filled with a number, the unit is `ms`, `true` or a missing field executes blocking immediately after the page finishes loading |
-| `preserveSpace` | boolean \| number \| string \| object | Page blank space placeholder, to avoid being unable to trigger pagination after all results on the page are blocked, when filled with a number, the unit is `px`, `true` defaults to `60vh`, object form `{ height, container }`, `container` is the placeholder selector |
+| `preserveSpace` | boolean \| number \| string \| object | Page blank space placeholder, to avoid being unable to trigger pagination after all results on the page are blocked, when filled with a number, the unit is `px`, `true` defaults to `60vh`, shorthand forms apply to `body`, object form `{ height, container }`, `container` is the placeholder selector |
 | `extraSelector` | string \| string[] | CSS relative selector, starting from the result container to select associated elements, when written as a single string containing a top-level comma, each item starts with `&` |
 | `site` | string \| string[] | Engine aliases, can be used for `$site`, multiple aliases can be written, separated by commas |
 | `command` | — | A group of multi-function commands of the script, see the **`command` group** below for details |

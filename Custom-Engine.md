@@ -41,7 +41,7 @@
 | `name` | string | 仅用于引擎备注，在脚本中无用 |
 | `priority` | number | 引擎匹配优先级，数值越大优先级越高 |
 | `delay` | boolean \| number | 脚本启动延迟，填入数字，单位 `ms`， `true` 或缺少该字段时在页面加载完成后立即执行屏蔽 |
-| `preserveSpace` | boolean \| number \| string \| object | 页面空白占位，避免整页结果被屏蔽后无法触发翻页，填入数字，单位 `px`，`true` 默认 `60vh`，对象写 `{ height, container }`，`container` 为占位选择器 |
+| `preserveSpace` | boolean \| number \| string \| object | 页面空白占位，避免整页结果被屏蔽后无法触发翻页，填入数字，单位 `px`，`true` 默认 `60vh`，简写形式作用于 `body`，对象写 `{ height, container }`，`container` 为占位选择器 |
 | `extraSelector` | string \| string[] | CSS 相对选择器，以结果容器为起点选出关联元素，写成含顶层逗号的单字符串时每项以 `&` 开头 |
 | `site` | string \| string[] | 引擎别名，可用于 `$site`，可写多个别名，逗号隔开 |
 | `command` | — | 脚本的一组多功能命令，详细见下方 **command 分组** |
