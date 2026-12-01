@@ -3,7 +3,7 @@
 // @name:zh-CN   搜索引擎结果屏蔽器
 // @name:en      Search Engine Result Hider
 // @namespace    https://github.com/Carteahere
-// @version      8.9.5
+// @version      9.0.0
 // @description        支持正则的搜索结果屏蔽工具。
 // @description:zh-CN  支持正则的搜索结果屏蔽工具。
 // @description:en     A search result blocking tool that supports regular expressions.
@@ -1880,6 +1880,21 @@
     if (first === -1 || String(arr[first] ?? '').trim() !== '---') return null;
     for (let i = first + 1; i < arr.length; i++) { const s = String(arr[i] ?? '').trim(); if (s === '---' || s === '...') return { start: first, end: i }; }
     return null;
+  }
+
+  function stripYamlFrontmatterText(content) {
+    const src = String(content ?? ''); const lines = src.split('\n');
+    const range = findYamlFrontmatterRange(lines);
+    if (!range) return { text: src, name: undefined };
+    let name;
+    for (let i = range.start + 1; i < range.end; i++) {
+      const m = String(lines[i] ?? '').match(/^\s*(?:title|name)\s*:\s*(.+?)\s*$/i);
+      if (!m) continue;
+      name = m[1];
+      if ((name.startsWith('"') && name.endsWith('"')) || (name.startsWith("'") && name.endsWith("'"))) name = name.slice(1, -1);
+      if (name) break; else name = undefined;
+    }
+    return { text: lines.slice(range.end + 1).join('\n'), name };
   }
 
   function getYamlFrontmatterLines(content) {
@@ -4826,7 +4841,7 @@
             <div style="display: flex; gap: 6px; margin-top: 8px;" id="serh-panel-footer">
                 <button id="serh-save" class="serh-button serh-button-primary serh-action-button" style="flex: 2;">${t('save')}</button>
                 <button id="serh-test" class="serh-button serh-button-secondary serh-action-button" style="flex: 1;">${t('stats')}</button>
-                <button id="serh-close" class="serh-button serh-button-danger serh-action-button" style="flex: 1;">${t('close')}</button>
+                <button id="serh-close" class="serh-button serh-button-secondary serh-action-button" style="flex: 1;">${t('close')}</button>
             </div>
             
             <div id="serh-stats-panel">
@@ -5236,8 +5251,8 @@
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:5px;">
         <button id="serh-hlcolor-save" class="serh-button serh-button-primary" style="flex:1;">${escHtml(t('save'))}</button>
-        <button id="serh-hlcolor-reset" class="serh-button serh-button-secondary" style="flex:1;">${escHtml(t('hlColorReset'))}</button>
         <button id="serh-hlcolor-cancel" class="serh-button serh-button-secondary" style="flex:1;">${escHtml(t('cancel'))}</button>
+        <button id="serh-hlcolor-reset" class="serh-button serh-button-danger" style="flex:1;">${escHtml(t('hlColorReset'))}</button>
       </div>
     `;
 
@@ -5831,8 +5846,9 @@
   }
 
     function parseSelectorText(text) {
+    const fm = stripYamlFrontmatterText(text);
     const fail = () => ({ config: null, errors: [t('selectorJsonError')] });
-    let s = String(text == null ? '' : text).trim(); if (!s) return fail();
+    let s = fm.text.trim(); if (!s) return fail();
     const normalizeRedirects = (link) => {
       if (link && Array.isArray(link.redirects)) for (const spec of link.redirects) { if (spec) for (const f of ['path', 'pathValue', 'hrefSuffix', 'stripPrefix']) { const v = spec[f]; if (v && typeof v === 'object' && !(v instanceof RegExp) && typeof v.source === 'string') { try { spec[f] = new RegExp(v.source, v.flags || ''); } catch (_) {} } } }
     };
@@ -5856,7 +5872,7 @@
           const walk = (o) => { if (!o || typeof o !== 'object') return true; for (const k of Object.keys(o)) { if (k === '__proto__') return false; if (!walk(o[k])) return false; } return true; };
           if (!Object.keys(parsed).length || !walk(parsed)) return fail();
           for (const k of Object.keys(parsed)) if (k === 'other' || k === '__proto__') delete parsed[k];
-          return { config: normalizeAll(parsed), errors: [] };
+          return { config: normalizeAll(parsed), errors: [], name: fm.name };
         }
       } catch (_) {}
     }
@@ -5937,7 +5953,7 @@
       if (!root || typeof root !== 'object' || Array.isArray(root)) return fail();
       for (const k of Object.keys(root)) if (k === 'other') delete root[k];
       if (!Object.keys(root).length) return fail();
-      return { config: normalizeAll(root), errors: [] };
+      return { config: normalizeAll(root), errors: [], name: fm.name };
     } catch (e) {
       if (e && e.flags) return { config: null, errors: [t('invalidRegexFlags', { flags: e.flags })] };
       return fail();
@@ -6018,8 +6034,8 @@
             </div>
             <div style="display:flex;gap:6px;margin-top:8px;">
                 <button id="serh-selector-save" class="serh-button serh-button-primary serh-action-button" style="flex:2;">${t('save')}</button>
-                <button id="serh-selector-reset" class="serh-button serh-button-danger serh-action-button" style="flex:1;">${t('hlColorReset')}</button>
                 <button id="serh-selector-cancel" class="serh-button serh-button-secondary serh-action-button" style="flex:1;">${t('cancel')}</button>
+                <button id="serh-selector-reset" class="serh-button serh-button-danger serh-action-button" style="flex:1;">${t('hlColorReset')}</button>
             </div>
         `;
 
@@ -7063,7 +7079,7 @@ async function performSubscriptionForUrl(url, showAlerts = true) {
     const count = Object.keys(parsed.config).length; if (!count) throw new Error(t('subImportFailed'));
     const subs = getEngineSubscriptions().map(s => s.url === url ? {
       ...s, selectors: selectorStoreValue(parsed.config), lastUpdate: Date.now(), lastAttempt: Date.now(),
-      name: s.builtin ? (s.name || t('builtinEngineSub')) : s.name
+      name: s.builtin ? (s.name || t('builtinEngineSub')) : (parsed.name || s.name)
     } : s);
     saveEngineSubscriptions(subs); refreshEngineSite();
     if (showAlerts) showToast(t('subscriptionSuccess', { count }), 'success');

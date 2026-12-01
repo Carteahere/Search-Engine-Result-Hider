@@ -13,23 +13,7 @@ note: test example
 
 Rule subscriptions recognize `title:`/`name:` entries and display the corresponding name; when importing/syncing rules, the `# ScriptConfig:{...}` settings within the first 10 lines are applied automatically, and the `YAML frontmatter` does not count toward the detected line count.
 
-### 2.1 One-click Block:
-
-Floating ball: Open Panel mode, when clicking the block button on an **unblocked result**.
-
-| Type | Block Domain ON | Block Domain OFF |
-| --- | --- | --- |
-| Confirm ON | Dialog offers Exact/Domain/Whitelist, blocks Domain by default. | Dialog offers Exact/Domain/Whitelist, blocks Exact by default. |
-| Confirm OFF | Blocks `*://*.example.com/*`. | Blocks `*://m.example.com/*`. |
-
-Floating ball: Toggle show/hide results mode, when clicking the block button on a **blocked result**.
-
-| Type | Local Rule | Subscription Rule |
-| --- | --- | --- |
-| Confirm ON | Dialog offers Delete Rule/Add Whitelist. | Dialog prompts to add Whitelist. |
-| Confirm OFF | Deletes the corresponding local rule. | Dialog prompts to add Whitelist. |
-
-### 2.2 URL Matching:
+### 2.1 URL Matching:
 
 | Rule | Description |
 | --- | --- |
@@ -43,7 +27,7 @@ Floating ball: Toggle show/hide results mode, when clicking the block button on 
 
 URL wildcard rules match from the start of the URL according to match-pattern semantics, the host wildcard `*` does not cross paths.
 
-### 2.3 Regex Matching:
+### 2.2 Regex Matching:
 
 | Rule | Description |
 | --- | --- |
@@ -51,7 +35,7 @@ URL wildcard rules match from the start of the URL according to match-pattern se
 | flags: `i`, `m`, `s`, `u` | Supported, of which `s` uses native dotAll matching (dot matches newline). |
 | flags: `g`, `y` | Not supported, script rules only test whether a match exists and do not perform global extraction. |
 
-### 2.4 Title Matching:
+### 2.3 Title Matching:
 
 | Rule | Description |
 | --- | --- |
@@ -61,14 +45,14 @@ URL wildcard rules match from the start of the URL according to match-pattern se
 | `title/^(?=.*exampleA)(?=.*(?:exampleB)).*/i` | Case-insensitive and order-independent, blocks results whose title contains both `exampleA` and `exampleB`. |
 | `title/^(?=.*exampleA)(?=.*(?:exampleB\|exampleC)).*/i` | Case-insensitive and order-independent, blocks results whose title contains both `exampleA` and `exampleB` or both `exampleA` and `exampleC`. |
 
-### 2.5 Snippet Matching:
+### 2.4 Snippet Matching:
 
 | Rule | Description |
 | --- | --- |
 | `text/.*example.*/` | Blocks results whose search result page description (snippet) contains `example`. |
 | `text/.*example.*/i` | Same as above, adding `i` ignores case. |
 
-### 2.6 Whitelist Matching:
+### 2.5 Whitelist Matching:
 
 | Rule | Description |
 | --- | --- |
@@ -79,7 +63,7 @@ URL wildcard rules match from the start of the URL according to match-pattern se
 
 The `@@` syntax is not supported.
 
-### 2.7 Highlighting Rules:
+### 2.6 Highlighting Rules:
 
 | Rule | Description |
 | --- | --- |
@@ -93,7 +77,7 @@ The `@@` syntax is not supported.
 3. Supports conditional expressions, e.g. `@N`+`host`/`path`/`url`/`text`/`scheme`.
 4. Unlike uBlacklist highlighting that comes with a whitelist effect, a highlighting rule only serves as an additional display, i.e. when a rule is hit by both highlighting and blacklist it is still blocked, only after the `Highlight Whitelist` switch is turned on will highlighting rules carry a whitelist effect.
 
-### 2.8 Composite Rules:
+### 2.7 Composite Rules:
 
 **`@if` Notes:**
 1. Append `@if(...)` after a rule as an additional condition, multiple `@if` conditions can be used simultaneously (they can be merged into a single `@if` with `&`), composite rules are case-insensitive by default.

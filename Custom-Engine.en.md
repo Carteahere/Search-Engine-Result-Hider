@@ -1,6 +1,7 @@
 ## Custom Engine
 
-Open the edit panel through the script manager menu `🖋️ Custom Engine`, `js`/`json` format, with the same structure as the built-in engine [Selectors.js](https://raw.githubusercontent.com/Carteahere/Search-Engine-Result-Hider/main/Other/Selectors.js).  
+Open the edit panel through the script manager menu `🖋️ Custom Engine`, `js`/`json` format, with the same structure as the built-in engine [Selectors.js](https://raw.githubusercontent.com/Carteahere/Search-Engine-Result-Hider/main/Other/Selectors.js). Support `YAML frontmatter` data header, and `title:`/`name:` is used as the engine subscription name.
+
 Not limited to search engines, in theory, any site page that contains containers can be added.
 
 **Built-in engine IDs:**
