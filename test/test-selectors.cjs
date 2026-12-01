@@ -12,6 +12,13 @@ const file = path.join(scriptDir, scriptFiles[0]);
 console.log('Testing', file);
 const src = fs.readFileSync(file, 'utf8');
 const readRepoFile = (rel) => fs.readFileSync(['', 'other', '文档'].map((d) => path.join(scriptDir, d, rel)).find((p) => fs.existsSync(p)), 'utf8');
+const stripLeadingYamlFrontmatter = (text) => {
+  const lines = String(text).split('\n');
+  const first = lines.findIndex((l) => l.trim() !== '');
+  if (first < 0 || lines[first].trim() !== '---') return text;
+  const end = lines.findIndex((l, i) => i > first && (l.trim() === '---' || l.trim() === '...'));
+  return end < 0 ? text : lines.slice(end + 1).join('\n');
+};
 
 // 函数体括号配对提取
 function extractFn(text, fnName) {
@@ -28,6 +35,7 @@ function extractFn(text, fnName) {
     if (/scanRuleString\(|RULE_PREFIX_RE|RULE_PREFIX_REGEX_RE|RULE_LEADING_REGEX_RE|REGEX_CTX_[A-D]\b/.test(fn)) prelude.push(text.split('\n').filter((l) => /^\s*const (?:RULE_\w+|REGEX_CTX_[A-D]) =/.test(l)).map((l) => l.replace('const ', 'var ')).join('\n'), rawExtract(text, 'findBalancedParenEnd'), rawExtract(text, 'scanRuleString'), rawExtract(text, 'isBadRegexTail'), rawExtract(text, 'regexCloseAhead'), rawExtract(text, 'regexStartAhead'));
     if (/encodeNonAscii\(/.test(fn)) prelude.push(rawExtract(text, 'encodeNonAscii'));
     if (/isUniqueFlagsStr\(|isFlagsCandidateError\(/.test(fn)) prelude.push(['isUniqueFlagsStr', 'isFlagsCandidateError'].map((n) => rawExtract(text, n)).join('\n'));
+    if (fnName === 'stripYamlFrontmatterText' || /\bstripYamlFrontmatterText\b/.test(fn)) prelude.push(rawExtract(text, 'findYamlFrontmatterRange'), rawExtract(text, 'stripYamlFrontmatterText'));
         if (/\bcommandSelectors\b/.test(fn)) prelude.push(rawExtract(text, 'commandSelectors'));
     if (/\brecheckGroupRoot\b|\bresetResultStyles\b|\breconcileHiddenParents\b/.test(fn)) prelude.push(rawExtract(text, 'resultGroupMembers'), rawExtract(text, 'hideParentIfNoVisibleSiblings'), rawExtract(text, 'recheckGroupRoot'));
     if (/\brecheckGridCell\b|\bresetResultStyles\b|\breconcileHiddenParents\b/.test(fn)) prelude.push(rawExtract(text, 'recheckGridCell'), rawExtract(text, 'getGridLeaves'), rawExtract(text, 'gridLeafBlocked'));
@@ -156,6 +164,12 @@ const R4 = api.parseSelectorText('e8: { match: /a[/ }');
 const R5 = api.parseSelectorText('e7: { match: /a/q }');
 const RC = api.parseSelectorText('// head\nmysite: {\n  /* a */ match: /(?:^|\\.)x\\.com$/, // b\n  root: ".r"\n} // tail');
 check('选择器-009: 未闭合正则与非法flags解析报错且解析器跳过行块注释与首尾注释', R4.config === null && R4.errors.length === 1 && R5.config === null && R5.errors.length === 1 && !RC.errors.length && !!RC.config && RC.config.mysite.root === '.r' && RC.config.mysite.includeRegex.source === '(?:^|\\.)x\\.com$' && RC.config.mysite.includeRegex.flags === '');
+const RFm = api.parseSelectorText('---\ntitle: "My Engines"\ndate: 1970-01-01\nnote: test example\n---\nmyfm: { match: /example\\.com/, root: ".r", title: ["text", "h3"] }');
+const RFmDots = api.parseSelectorText('---\nname: Dots\n...\nmyfm2: { match: /example\\.org/, root: ".r2" }');
+const RNoFm = api.parseSelectorText('myfm3: { match: /example\\.net/, root: ".r3" }');
+check('选择器-107: 引擎内容开头YAML frontmatter按注释忽略读取title/name且支持...结束', !RFm.errors.length && !!RFm.config && RFm.name === 'My Engines' && RFm.config.myfm.root === '.r' && !RFmDots.errors.length && RFmDots.name === 'Dots' && RFmDots.config.myfm2.root === '.r2' && !RNoFm.errors.length && RNoFm.name === undefined && RNoFm.config.myfm3.root === '.r3');
+const RSel = api.parseSelectorText(readRepoFile('Selectors.js'));
+check('选择器-108: 内置Selectors.js开头YAML frontmatter可识别并读取名称与引擎', !RSel.errors.length && !!RSel.config && typeof RSel.name === 'string' && RSel.name.length > 0 && !!RSel.config.bing && Object.keys(RSel.config).length > 10 && api.validateUserSelectors(RSel.config).length === 0);
 api.setStore({ flg: { match: { source: 'a\\/b', flags: 'i' }, root: '.x', url: ['attribute', 'href', 'a[href]'] } });
 const P2 = api.serializeSelectors();
 const R9 = api.parseSelectorText(P2);
@@ -1670,13 +1684,13 @@ return { parseSelectorText, validateUserSelectors, pruneUserSelectors, SELECTORS
   check('选择器-091: Lite同步GitHub子域Google分类修复且Toutiao图片preload还原标题与来源URL', JSON.stringify(liteSel.github.title).includes('.search-title a') && JSON.stringify(liteSel.github.url).includes('.search-title a[href]') && liteSel.so360.includeRegex.test('https://news.so.com/') && liteSel.sogou.includeRegex.test('https://news.sogou.com/') && !liteSel.google.pages.images.includeRegex.test('https://www.google.com/search?q=/imgres') && litePreload);
 }
 {
-  const upstream = eval(`({${readRepoFile('Selectors.js')}})`);
+  const upstream = eval(`({${stripLeadingYamlFrontmatter(readRepoFile('Selectors.js'))}})`);
   check('选择器-092: Selectors.js同步GitHub/子域/Google/Yahoo分类修复', JSON.stringify(upstream.github.title).includes('.search-title a') && JSON.stringify(upstream.github.url).includes('.search-title a[href]') && upstream.so360.includeRegex.test('https://news.so.com/') && upstream.sogou.includeRegex.test('https://news.sogou.com/') && !upstream.google.pages.images.includeRegex.test('https://www.google.com/search?q=/imgres') && upstream.yahoo_japan.pages.images.includeRegex.test('https://search.yahoo.co.jp/image/search?p=cat'));
 }
 {
   const liteSrc = readRepoFile('Lite.user.js');
   const liteStart = liteSrc.indexOf('const SELECTORS = {'); const liteOpen = liteSrc.indexOf('{', liteStart);
-  const all = [eval(`(${getSelectorsObjectText()})`), eval(`(${liteSrc.slice(liteOpen, extractObjectLiteral(liteSrc, liteOpen) + 1)})`), eval(`({${readRepoFile('Selectors.js')}})`)]; const ok = (s) => {
+  const all = [eval(`(${getSelectorsObjectText()})`), eval(`(${liteSrc.slice(liteOpen, extractObjectLiteral(liteSrc, liteOpen) + 1)})`), eval(`({${stripLeadingYamlFrontmatter(readRepoFile('Selectors.js'))}})`)]; const ok = (s) => {
     const ids = Object.keys(s).filter((id) => s[id] && s[id].pages && s[id].pages.images);
     return ids.length >= 8 && ids.every((id) => s[id].pages.images.button === false) && s.google.button.exclude.includes('#hdtb') && s.google.excludeRegex instanceof RegExp && s.google.excludeRegex.test('https://www.google.com/maps') && !s.google.excludeRegex.test('https://www.google.com/search?q=x') && s.bing.command.link.redirects[0].params[0] === 'u' && s.yahoo.command.link.redirects[0].params.includes('dest') && s.toutiao.command.link.redirects[0].codec === 'url';
   };
