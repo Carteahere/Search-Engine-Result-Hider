@@ -3,7 +3,7 @@
 // @name:zh-CN   搜索引擎结果屏蔽器 Lite
 // @name:en      Search Engine Result Hider Lite
 // @namespace    https://github.com/Carteahere
-// @version      8.9.5
+// @version      9.0.0
 // @description        支持正则的搜索结果屏蔽工具。Lite版移除了WebDAV同步/规则订阅/引擎订阅等联网功能。
 // @description:zh-CN  支持正则的搜索结果屏蔽工具。Lite版移除了WebDAV同步/规则订阅/引擎订阅等联网功能。
 // @description:en     A search result blocking tool that supports regular expressions. The Lite version removes networking features including WebDAV Sync / Rule Subscription / Engine Subscription.
@@ -1730,6 +1730,21 @@
     if (first === -1 || String(arr[first] ?? '').trim() !== '---') return null;
     for (let i = first + 1; i < arr.length; i++) { const s = String(arr[i] ?? '').trim(); if (s === '---' || s === '...') return { start: first, end: i }; }
     return null;
+  }
+
+  function stripYamlFrontmatterText(content) {
+    const src = String(content ?? ''); const lines = src.split('\n');
+    const range = findYamlFrontmatterRange(lines);
+    if (!range) return { text: src, name: undefined };
+    let name;
+    for (let i = range.start + 1; i < range.end; i++) {
+      const m = String(lines[i] ?? '').match(/^\s*(?:title|name)\s*:\s*(.+?)\s*$/i);
+      if (!m) continue;
+      name = m[1];
+      if ((name.startsWith('"') && name.endsWith('"')) || (name.startsWith("'") && name.endsWith("'"))) name = name.slice(1, -1);
+      if (name) break; else name = undefined;
+    }
+    return { text: lines.slice(range.end + 1).join('\n'), name };
   }
 
   function hasEffectiveRules(lines) {
@@ -4538,7 +4553,7 @@
             <div style="display: flex; gap: 6px; margin-top: 8px;" id="serhl-panel-footer">
                 <button id="serhl-save" class="serhl-button serhl-button-primary serhl-action-button" style="flex: 2;">${t('save')}</button>
                 <button id="serhl-test" class="serhl-button serhl-button-secondary serhl-action-button" style="flex: 1;">${t('stats')}</button>
-                <button id="serhl-close" class="serhl-button serhl-button-danger serhl-action-button" style="flex: 1;">${t('close')}</button>
+                <button id="serhl-close" class="serhl-button serhl-button-secondary serhl-action-button" style="flex: 1;">${t('close')}</button>
             </div>
             
             <div id="serhl-stats-panel">
@@ -5096,8 +5111,8 @@
       </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:5px;">
         <button id="serhl-hlcolor-save" class="serhl-button serhl-button-primary" style="flex:1;">${escHtml(t('save'))}</button>
-        <button id="serhl-hlcolor-reset" class="serhl-button serhl-button-secondary" style="flex:1;">${escHtml(t('hlColorReset'))}</button>
         <button id="serhl-hlcolor-cancel" class="serhl-button serhl-button-secondary" style="flex:1;">${escHtml(t('cancel'))}</button>
+        <button id="serhl-hlcolor-reset" class="serhl-button serhl-button-danger" style="flex:1;">${escHtml(t('hlColorReset'))}</button>
       </div>
     `;
 
@@ -5693,8 +5708,9 @@
   }
 
     function parseSelectorText(text) {
+    const fm = stripYamlFrontmatterText(text);
     const fail = () => ({ config: null, errors: [t('selectorJsonError')] });
-    let s = String(text == null ? '' : text).trim(); if (!s) return fail();
+    let s = fm.text.trim(); if (!s) return fail();
     const normalizeRedirects = (link) => {
       if (link && Array.isArray(link.redirects)) for (const spec of link.redirects) { if (spec) for (const f of ['path', 'pathValue', 'hrefSuffix', 'stripPrefix']) { const v = spec[f]; if (v && typeof v === 'object' && !(v instanceof RegExp) && typeof v.source === 'string') { try { spec[f] = new RegExp(v.source, v.flags || ''); } catch (_) {} } } }
     };
@@ -5718,7 +5734,7 @@
           const walk = (o) => { if (!o || typeof o !== 'object') return true; for (const k of Object.keys(o)) { if (k === '__proto__') return false; if (!walk(o[k])) return false; } return true; };
           if (!Object.keys(parsed).length || !walk(parsed)) return fail();
           for (const k of Object.keys(parsed)) if (k === 'other' || k === '__proto__') delete parsed[k];
-          return { config: normalizeAll(parsed), errors: [] };
+          return { config: normalizeAll(parsed), errors: [], name: fm.name };
         }
       } catch (_) {}
     }
@@ -5799,7 +5815,7 @@
       if (!root || typeof root !== 'object' || Array.isArray(root)) return fail();
       for (const k of Object.keys(root)) if (k === 'other') delete root[k];
       if (!Object.keys(root).length) return fail();
-      return { config: normalizeAll(root), errors: [] };
+      return { config: normalizeAll(root), errors: [], name: fm.name };
     } catch (e) {
       if (e && e.flags) return { config: null, errors: [t('invalidRegexFlags', { flags: e.flags })] };
       return fail();
@@ -5878,8 +5894,8 @@
             </div>
             <div style="display:flex;gap:6px;margin-top:8px;">
                 <button id="serhl-selector-save" class="serhl-button serhl-button-primary serhl-action-button" style="flex:2;">${t('save')}</button>
-                <button id="serhl-selector-reset" class="serhl-button serhl-button-danger serhl-action-button" style="flex:1;">${t('hlColorReset')}</button>
                 <button id="serhl-selector-cancel" class="serhl-button serhl-button-secondary serhl-action-button" style="flex:1;">${t('cancel')}</button>
+                <button id="serhl-selector-reset" class="serhl-button serhl-button-danger serhl-action-button" style="flex:1;">${t('hlColorReset')}</button>
             </div>
         `;
 

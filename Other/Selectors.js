@@ -1,3 +1,8 @@
+---
+title: 内置引擎
+date: 2026-11-30
+note: 云端自动更新文件
+---
 bing: {
   includeRegex: /^https?:\/\/(?:(?:www[2-4]?|cn|global|m)\.)?bing\.(?:com|[a-z]{2,3}(?:\.[a-z]{2})?)(?::\d+)?(?:[/?#]|$)/i,
   root: 'li.b_algo, div.b_algo',
