@@ -3,7 +3,7 @@
 // @name:zh-CN   搜索引擎结果屏蔽器 Lite
 // @name:en      Search Engine Result Hider Lite
 // @namespace    https://github.com/Carteahere
-// @version      9.0.0
+// @version      9.0.1
 // @description        支持正则的搜索结果屏蔽工具。Lite版移除了WebDAV同步/规则订阅/引擎订阅等联网功能。
 // @description:zh-CN  支持正则的搜索结果屏蔽工具。Lite版移除了WebDAV同步/规则订阅/引擎订阅等联网功能。
 // @description:en     A search result blocking tool that supports regular expressions. The Lite version removes networking features including WebDAV Sync / Rule Subscription / Engine Subscription.
@@ -120,7 +120,7 @@
       root: 'div.g, div.MjjYud:not(:has(#m-x-content)):not(:has(span.mgAbYb)):has(a[href])',
       url: ['or', [['rejectOpaqueRedirect', ['attribute', 'href', 'a[href]']], ['rejectEngineHost', ['regexSubstitute', /^[\s\S]*?((?:[\p{L}\p{N}][\p{L}\p{N}_-]*\.)+\p{L}{2,})[\s\S]*$/u, 'https://$1', ['text', '.lJQCTe, .XVWGNd, .R8BTeb, span.ob9lvb, .eip8Bb']]], ['rejectEngineHost', ['regexSubstitute', /^[\s\S]*?((?:[\p{L}\p{N}][\p{L}\p{N}_-]*\.)+\p{L}{2,})[\s\S]*$/u, 'https://$1', ['text', 'cite']]], ['attribute', 'href', 'a[href]']]],
       title: ['or', [['text', 'h3'], ['text', 'div[role="heading"]'], ['text', '.LC20lb'], ['text', '.DKV0Md'], ['text', '.sXLaOe'], ['text', '.c9DxTc'], ['text', 'a h3']]],
-      snippet: ['or', [['text', '.st'], ['text', '.VwiC3b'], ['text', '.s3v9rd'], ['text', '.IsZvec'], ['text', '.lyLwlc'], ['text', '.yXK7lf'], ['text', '.ITZIwc']]],
+      snippet: ['or', [['text', '.st'], ['text', '.VwiC3b'], ['text', '.s3v9rd'], ['text', '.IsZvec'], ['text', '.lyLwlc'], ['text', '.yXK7lf'], ['text', '.ITZIwc'], ['text', '.n0jPhd']]],
       button: { scope: '#center_col', require: 'h3', requireSelf: 'g-img, .isv-r, .ivg-i', exclude: 'g-scrolling-carousel, #hdtb, #appbar, #searchform, #top_nav, #extabar, .isv-r, .ivg-i, .image-section, g-img, .is-extra-container' },
       command: {
         skip: '.sys_algo_rs, .AlsoTry_M, [data-yga*="sugg"]',
@@ -176,7 +176,7 @@
       },
     },
     yandex: {
-      includeRegex: /^https?:\/\/(?:(?:www|m)\.)?(?:ya\.ru|yandex\.(?:[a-z]{2,3}(?:\.[a-z]{2})?|[a-z]{4,}))(?::\d+)?(?:[/?#]|$)/i,
+      includeRegex: /^https?:\/\/(?:(?:www|m)\.)?(?:ya\.ru|yandex\.(?:[a-z]{2,3}(?:\.[a-z]{2})?|[a-z]{4,}))(?::\d+)?(?:[/?#]|$)|^https?:\/\/(?:www\.)?dzen\.ru\/news(?:[/?#]|$)/i,
       root: 'div.Organic',
       url: ['or', [['attribute', 'href', '.OrganicTitle a'], ['attribute', 'href', '.Path-Item a'], ['attribute', 'href', 'a.Link'], ['attribute', 'href', 'a[href]']]],
       title: ['text', '.OrganicTitle'],
@@ -191,8 +191,19 @@
           url: ['or', [['queryParam', 'img_url', ['attribute', 'href', 'a[href*="img_url="]']], ['attribute', 'href', 'a[href]']]],
           title: ['or', [['attribute', 'alt', 'img[alt]'], ['attribute', 'alt', 'img']]],
         },
-        videos: { includeRegex: /^https?:\/\/[^/?#]+\/videos?(?:[/?#]|$)/i },
-        news: { includeRegex: /^https?:\/\/[^/?#]+\/news(?:[/?#]|$)/i }
+        videos: {
+          includeRegex: /^https?:\/\/[^/?#]+\/videos?(?:[/?#]|$)/i,
+          root: '.VideoSnippetSerpFeature, div.Organic',
+          url: ['or', [['attribute', 'href', '.VideoHostExtended-Host'], ['attribute', 'href', 'a[href]']]],
+          title: ['or', [['text', '.VideoSnippet-Title'], ['text', 'h3']]],
+        },
+        news: {
+          includeRegex: /^https?:\/\/[^/?#]+\/news(?:[/?#]|$)/i,
+          root: 'article',
+          url: ['attribute', 'href', 'a[href]'],
+          title: ['or', [['text', '[data-testid="card-horizontal-meta-title"]'], ['text', '[class*="news-title__title"]']]],
+          snippet: ['text', '[data-testid="card-description"]'],
+        }
       },
     },
     brave: {
@@ -225,7 +236,26 @@
       url: ['or', [['attribute', 'href', 'a.result-link[href]'], ['attribute', 'href', 'a.wgl-site-title[href]'], ['attribute', 'href', 'a.wgl-display-url[href]'], ['attribute', 'href', 'a.display-url[href]'], ['attribute', 'href', '.w-gl__result-title[href]'], ['attribute', 'href', 'a[href]']]],
       title: ['or', [['text', 'a.result-link'], ['text', 'h2.wgl-title'], ['text', 'a.wgl-site-title'], ['text', '.w-gl__result-title']]],
       snippet: ['or', [['text', 'p.description'], ['text', '.result__main > p'], ['text', '.w-gl__description']]],
-      pages: { images: { includeRegex: /[?&]cat=images(?:&|#|$)/i, button: false }, videos: { includeRegex: /[?&]cat=video(?:&|#|$)/i }, news: { includeRegex: /[?&]cat=news(?:&|#|$)/i } },
+      pages: {
+        images: {
+          includeRegex: /[?&]cat=images(?:&|#|$)/i,
+          button: false,
+          root: '.image-container',
+          url: ['or', [['prefix', 'https://', ['text', '.image-quick-details > span']], ['attribute', 'href', 'a[href]']]],
+          title: ['or', [['text', '.image-quick-details > div'], ['attribute', 'alt', 'img[alt]']]],
+        },
+        videos: {
+          includeRegex: /[?&]cat=video(?:&|#|$)/i,
+          title: ['or', [['text', 'h3.title'], ['text', 'h3']]],
+          snippet: ['text', '.description'],
+        },
+        news: {
+          includeRegex: /[?&]cat=news(?:&|#|$)/i,
+          root: 'article',
+          url: ['or', [['queryParam', 'redirectURL', ['attribute', 'href', 'a[href*="redirectURL="]']], ['attribute', 'href', 'a[href]']]],
+          title: ['text', 'h3'],
+        },
+      },
     },
     yahoo_japan: {
       includeRegex: /^https?:\/\/(?:(?:[a-z]{1,6}\.)?(?:(?:images|video|videos|news)\.)?(?:r\.)?search\.yahoo\.co\.jp(?::\d+)?(?:[/?#]|$)|news\.yahoo\.co\.jp(?::\d+)?\/search(?:[/?#].*)?)/i,
@@ -247,7 +277,13 @@
           title: ['or', [['text', '.sw-ThumbnailGrid__title'], ['attribute', 'alt', 'img[alt]'], ['attribute', 'alt', 'img']]],
           snippet: ['text', '.sw-ThumbnailGrid__domain'],
         },
-        videos: { includeRegex: /^https?:\/\/(?:videos?\.[^/]*yahoo\.co\.jp|(?:[a-z0-9-]+\.)*search\.yahoo\.co\.jp\/video\/search(?:[/?#]|$))/i, root: '.Algo, a.sw-ListItem__wrapper[href], section.sw-ListItem', url: ['or', [['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^(?:[\s\S]*?;)?targurl:\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^;]*)?)(?:;[\s\S]*)?$/i, 'https://$1', ['attribute', 'data-cl-params', 'a']]], ['attribute', 'href', 'a[href]']]], title: ['or', [['text', '.sw-ListItem__title'], ['text', 'h3'], ['text', '.s-title']]] },
+        videos: {
+          includeRegex: /^https?:\/\/(?:videos?\.[^/]*yahoo\.co\.jp|(?:[a-z0-9-]+\.)*search\.yahoo\.co\.jp\/video\/search(?:[/?#]|$))/i,
+          root: '.Algo, a.sw-ListItem__wrapper[href], section.sw-ListItem, .sw-CardBase',
+          url: ['or', [['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^(?:[\s\S]*?;)?targurl:\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^;]*)?)(?:;[\s\S]*)?$/i, 'https://$1', ['attribute', 'data-cl-params', 'a']]], ['attribute', 'href', 'a.sw-Card__titleInner[href]'], ['attribute', 'href', 'a[href]']]],
+          title: ['or', [['text', '.sw-ListItem__title'], ['text', '.sw-Card__titleMain'], ['text', 'h3'], ['text', '.s-title']]],
+          snippet: ['or', [['text', '.sw-Card__columnItem--grow p'], ['text', '.sw-Card__section p'], ['text', 'p'], ['text', '.sw-Card__description'], ['text', '.sw-Text__body']]],
+        },
         news: {
           includeRegex: /^https?:\/\/news\./i,
           root: 'li:has(a[href*="/articles/"])',
@@ -269,13 +305,25 @@
         images: {
           includeRegex: /^https?:\/\/(?:images\.[^/]*yahoo\.[^/]+|(?:[a-z0-9-]+\.)*search\.yahoo\.[^/]+\/search\/images(?:[/?#]|$))/i,
           button: false,
-          root: '.sw-ThumbnailGrid__columnItem, #isr div:has(> a[data-cl-params]), a.sw-Thumbnail',
+          root: '.image-tile, .sw-ThumbnailGrid__columnItem, #isr div:has(> a[data-cl-params]), a.sw-Thumbnail',
           url: ['or', [['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^(?:[\s\S]*?;)?targurl:\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^;]*)?)(?:;[\s\S]*)?$/i, 'https://$1', ['attribute', 'data-cl-params', 'a.sw-Thumbnail']]], ['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^(?:[\s\S]*?;)?targurl:\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^;]*)?)(?:;[\s\S]*)?$/i, 'https://$1', ['attribute', 'data-cl-params', 'a']]], ['attribute', 'href', 'a[href]']]],
-          title: ['or', [['text', '.sw-ThumbnailGrid__title'], ['attribute', 'alt', 'img[alt]'], ['attribute', 'alt', 'img']]],
+          title: ['or', [['text', '.tile-title'], ['text', '.sw-ThumbnailGrid__title'], ['attribute', 'alt', 'img[alt]'], ['attribute', 'alt', 'img']]],
           snippet: ['text', '.sw-ThumbnailGrid__domain'],
         },
-        videos: { includeRegex: /^https?:\/\/(?:videos?\.[^/]*yahoo\.[^/]+|(?:[a-z0-9-]+\.)*search\.yahoo\.[^/]+\/search\/video(?:[/?#]|$))/i },
-        news: { includeRegex: /^https?:\/\/news\./i }
+        videos: {
+          includeRegex: /^https?:\/\/(?:videos?\.[^/]*yahoo\.[^/]+|(?:[a-z0-9-]+\.)*search\.yahoo\.[^/]+\/search\/video(?:[/?#]|$))/i,
+          root: '.video-tile',
+          url: ['attribute', 'href', 'a[href]'],
+          title: ['text', '.tile-title'],
+          snippet: ['text', '.tile-description'],
+        },
+        news: {
+          includeRegex: /^https?:\/\/news\./i,
+          root: '.sw-Card.Algo, li.b_algo, div.b_algo, #web .algo, .algo-sr, .richAlgo, #web ol > li > div, .s-item',
+          url: ['or', [['attribute', 'href', 'a:has(> h3)'], ['attribute', 'href', 'a.sw-Card__titleInner[href]'], ['attribute', 'href', 'a.sw-Card__space'], ['attribute', 'href', 'h3 a'], ['attribute', 'href', '.s-title a'], ['attribute', 'href', '.s-title'], ['attribute', 'href', '.sw-Card__title a'], ['attribute', 'href', 'a[data-ylk*="slk:title"]'], ['attribute', 'href', 'a.ac-algo'], ['attribute', 'href', 'a[data-y-link-id]'], ['attribute', 'href', 'a.bkgLink[href]']]],
+          title: ['or', [['text', 'h3'], ['text', '.s-title'], ['text', 'h2 a'], ['text', 'a h2'], ['text', '.b_title'], ['text', '.title']]],
+          snippet: ['or', [['text', '.s-source'], ['text', '.sw-Card__description'], ['text', '.sw-Card__snippet'], ['text', '.sw-Text__body'], ['text', 'p'], ['text', '.b_caption p'], ['text', '.b_snippet'], ['text', '.b_paractl p']]],
+        }
       },
     },
     so360: {
@@ -298,7 +346,7 @@
       root: 'div.vrwrap:has(h3), div.reactResult:has(h3), div.reactResult:has(.vr-title), div.vrResult:has(h3)',
       url: ['or', [['attribute', 'href', 'h3.vr-title a[href]'], ['attribute', 'href', '.vr-title a[href]'], ['attribute', 'href', 'a[class*="saTitle"][href]'], ['attribute', 'href', 'a.citeLinkClass[href]'], ['regexExclude', /^(?:javascript:|void\s*\()/i, ['attribute', 'href', 'a:has(> h3)[href]']], ['regexExclude', /^(?:javascript:|void\s*\()/i, ['attribute', 'href', 'a:has(h3)[href]']], ['regexExclude', /^(?:javascript:|void\s*\()/i, ['attribute', 'href', 'h3 a[href]']], ['regexExclude', /^(?:javascript:|void\s*\()/i, ['attribute', 'href', 'a[href]']]]],
       title: ['or', [['text', 'h3.vr-title a'], ['text', '.vr-title a'], ['text', 'a[class*="saTitle"]'], ['text', '.vr-title'], ['text', 'h3.vr-tit'], ['text', 'h3 a'], ['text', 'h3']]],
-      snippet: ['or', [['text', '.space-txt'], ['text', '.star-wiki'], ['text', '.str_info'], ['text', 'p.sa-text-clamp3'], ['text', '[class*="saText"]']]],
+      snippet: ['or', [['text', '[class*="result__summary"]'], ['text', '.result-summary-exp'], ['text', '[class*="card_normal_result__clamp"]'], ['text', '.space-txt'], ['text', '.star-wiki'], ['text', '.str_info'], ['text', 'p.sa-text-clamp3'], ['text', '[class*="saText"]']]],
       command: {
         link: {
           redirects: [{ path: /(?:\/tc\b|\/jump\b|\/link\b)/, params: ['url'], codec: 'url' }],
@@ -886,20 +934,20 @@
     return getSearchEngine() !== 'other';
   }
 
-  function dbg(...args) { if (typeof currentConfig !== 'undefined' && currentConfig && currentConfig.debug) console.log('[屏蔽]', ...args); }
-  function dbgWarn(...args) { if (typeof currentConfig !== 'undefined' && currentConfig && currentConfig.debug) console.warn('[屏蔽]', ...args); }
-  function dbgError(...args) { if (typeof currentConfig !== 'undefined' && currentConfig && currentConfig.debug) console.error('[屏蔽]', ...args); }
-
+  const LANG_SHARED = {
+    scaleM: '75%', scaleL: '100%', scaleXL: '125%', scaleXXL: '150%',
+    settingsBtn: '⚙️', menuLanguage: 'Language'
+  };
   const LANG_TEXTS = {
     'zh-CN': {
       disableBlock: '临时禁用', showCount: '显示数量', debugMode: '调试模式',
       enableFeature: '启用功能', blockDomain: '屏蔽域名', doubleConfirm: '二次确认', showMatchedSource: '来源显示',
-      uiScale: 'UI比例', scaleM: '75%', scaleL: '100%', scaleXL: '125%', scaleXXL: '150%',
+      uiScale: 'UI比例',
       darkMode: '深色模式', darkSystem: '跟随系统', darkLight: '浅色', darkDark: '深色',
-      exportOptRules: '规则', exportOptEngine: '引擎', exportOptSettings: '设置', exportEmpty: '请至少选择一项导出内容', collapseMode: '折叠模式', collapseModeHint: '开启后屏蔽结果只显示标题', highlightWhitelist: '高亮白名单', highlightWhitelistHint: '开启后高亮规则附带白名单效果',
+      expRules: '规则', expEngine: '引擎', expSettings: '设置', exportEmpty: '请至少选择一项导出内容', collapseMode: '折叠模式', collapseModeHint: '开启后屏蔽结果只显示标题', highlightWhitelist: '高亮白名单', highlightWhitelistHint: '开启后高亮规则附带白名单效果',
       bracketHighlight: '括号高亮',
-      settingsBtn: '⚙️', settingsPanelTitle: '脚本设置',
-      settingsSecBlock: '一键屏蔽', settingsSecUI: '界面显示', settingsSecOther: '其他设置', removeRedirects: '去除重定向',
+      settingsPanelTitle: '脚本设置',
+      secBlock: '一键屏蔽', secUI: '界面显示', secOther: '其他设置', removeRedirects: '去除重定向',
       bubbleSize: '悬浮球:', blockRules: '规则：',
       import: '导入', export: '导出', save: '保存',
       stats: '统计', close: '关闭', cancel: '取消',
@@ -909,7 +957,7 @@
       regexRule: '正则规则', statsCompound: '复合规则', noMatch: '无匹配项',
       whitelistRules: '白名单规则',
       menuOpenPanel: '⚙️ 打开面板', menuErrorDetection: '规则自检',
-      menuCenter: '面板居中', menuBubble: '显示悬浮球', menuBubbleAction: '悬浮球功能', menuLanguage: 'Language',
+      menuCenter: '面板居中', menuBubble: '显示悬浮球', menuBubbleAction: '悬浮球功能',
       saved: '已保存',
       noRulesExport: '没有规则可导出',
       bcDomain: '域名', bcExact: '精确', bcWhitelist: '白名单',
@@ -917,17 +965,17 @@
       cannotBlockCurrentSite: '无法屏蔽当前搜索引擎自身域名: {domain}',
       statsErrors: '发现 {count} 个规则错误: ',
       matchedCountLabel: '匹配', matchedCountUnit: '条',
-      menuBubbleActionOpen: '打开面板', menuBubbleActionStats: '打开统计', menuBubbleActionToggle: '显隐结果',
-      bubbleStatsHint: '点击打开统计，长按打开面板',
-      bubbleToggleHint: '点击显示/隐藏屏蔽结果，长按打开面板',
-      bubbleSelectorsHint: '点击打开自定义引擎，长按打开面板',
+      bubbleOpen: '打开面板', bubbleStats: '打开统计', bubbleToggle: '显隐结果',
+      hintStats: '点击打开统计，长按打开面板',
+      hintToggle: '点击显示/隐藏屏蔽结果，长按打开面板',
+      hintSelectors: '点击打开自定义引擎，长按打开面板',
       fileImportFailed: '导入失败，文件内容不是有效规则', importClearConfirm: '导入的文件不含任何规则，是否清空本地全部规则？',
       whitelistResult: '该结果为白名单',
       highlightRules: '高亮规则', menuHighlightColor: '🎨 高亮颜色',
-      hlColorTitle: '高亮颜色', hlColorReset: '重置', resetPending: '已重置，保存后生效', hlColorHint: '点击色块快速保存',
+      hlTitle: '高亮颜色', hlReset: '重置', resetPending: '已重置，保存后生效', hlHint: '点击色块快速保存',
       errorWord: '错误',
       duplicateRules: '重复规则', invalidRule: '规则无效',
-      hlColorError: '高亮序号需＞0',
+      hlError: '高亮序号需＞0',
       ifParenError: '@if(...) 括号未闭合',
       condRegexError: '条件正则无效: {part}',
       regexError: '正则表达式无效', urlError: 'URL规则无效',
@@ -936,26 +984,26 @@
       emptyIfCondition: '@if() 条件不能为空', unknownIfCondition: '未知 @if 条件: {part}',
       condExprError: '@if 表达式语法错误: {part}',
       invalidUrlWildcard: 'URL 通配符格式无效: {rule}', elementRuleUnsupported: '不支持元素规则',
-      menuCustomSelectors: '自定义引擎', selectorPanelTitle: '引擎选择器',
-      selectorHint: '如果不知道有什么用，请勿修改。',
-      selectorJsonError: '解析失败，请检查格式',
-      selectorReservedKey: '保留键不可使用: {key}',
-      selectorInvalidKey: '引擎ID仅允许字母/数字/_/-: {key}',
-      selectorInvalidRegex: 'match 正则无效: {key}',
-      selectorInvalidCss: 'CSS 选择器无效: {key}.{field}: {value}',
-      selectorInvalidCommand: '取值命令无效: {key}.{field}: {value}',
-      selectorFieldRequired: '字段必填: {key}.{field}',
-      selectorInvalidBool: '字段必须为布尔值: {key}.{field}',
+      menuCustomSelectors: '自定义引擎', selPanelTitle: '引擎选择器',
+      selHint: '如果不知道有什么用，请勿修改。',
+      selJsonError: '解析失败，请检查格式',
+      selReservedKey: '保留键不可使用: {key}',
+      selInvalidKey: '引擎ID仅允许字母/数字/_/-: {key}',
+      selInvalidRegex: 'match 正则无效: {key}',
+      selInvalidCss: 'CSS 选择器无效: {key}.{field}: {value}',
+      selInvalidCommand: '取值命令无效: {key}.{field}: {value}',
+      selFieldRequired: '字段必填: {key}.{field}',
+      selInvalidBool: '字段必须为布尔值: {key}.{field}',
     },
     'en': {
       disableBlock: 'Disable Block', showCount: 'Show Count', debugMode: 'Debug Mode',
       enableFeature: 'Enable Feature', blockDomain: 'Block Domain', doubleConfirm: 'Double Confirm', showMatchedSource: 'Show Source',
-      uiScale: 'UI Scale', scaleM: '75%', scaleL: '100%', scaleXL: '125%', scaleXXL: '150%',
+      uiScale: 'UI Scale',
       darkMode: 'Dark Mode', darkSystem: 'System', darkLight: 'Light', darkDark: 'Dark',
-      exportOptRules: 'Rules', exportOptEngine: 'Engines', exportOptSettings: 'Settings', exportEmpty: 'Select at least one item to export', collapseMode: 'Collapse Mode', collapseModeHint: 'Blocked results will show titles only', highlightWhitelist: 'Highlight Whitelist', highlightWhitelistHint: 'Highlight rules will also whitelist results',
+      expRules: 'Rules', expEngine: 'Engines', expSettings: 'Settings', exportEmpty: 'Select at least one item to export', collapseMode: 'Collapse Mode', collapseModeHint: 'Blocked results will show titles only', highlightWhitelist: 'Highlight Whitelist', highlightWhitelistHint: 'Highlight rules will also whitelist results',
       bracketHighlight: 'Highlight Bracket',
-      settingsBtn: '⚙️', settingsPanelTitle: 'Script Settings',
-      settingsSecBlock: 'One-click Block', settingsSecUI: 'Interface', settingsSecOther: 'Other', removeRedirects: 'Remove redirects',
+      settingsPanelTitle: 'Script Settings',
+      secBlock: 'One-click Block', secUI: 'Interface', secOther: 'Other', removeRedirects: 'Remove redirects',
       bubbleSize: 'Bubble:', blockRules: 'Rules:',
       import: 'Import', export: 'Export', save: 'Save',
       stats: 'Stats', close: 'Close', cancel: 'Cancel',
@@ -965,7 +1013,7 @@
       regexRule: 'Regex Rule', statsCompound: 'Compound Rule', noMatch: 'No matches',
       whitelistRules: 'Whitelist Rules',
       menuOpenPanel: '⚙️ Open Panel', menuErrorDetection: 'Rules Detection',
-      menuCenter: 'Center Panel', menuBubble: 'Show Bubble', menuBubbleAction: 'Bubble Action', menuLanguage: 'Language',
+      menuCenter: 'Center Panel', menuBubble: 'Show Bubble', menuBubbleAction: 'Bubble Action',
       saved: 'Saved',
       noRulesExport: 'No rules to export',
       bcDomain: 'Domain', bcExact: 'Exact', bcWhitelist: 'Whitelist',
@@ -973,17 +1021,17 @@
       cannotBlockCurrentSite: 'Cannot block search engine own domain: {domain}',
       statsErrors: 'Found {count} rule errors:',
       matchedCountLabel: 'Hits', matchedCountUnit: 'Rule',
-      menuBubbleActionOpen: 'Open Panel', menuBubbleActionStats: 'Open Stats', menuBubbleActionToggle: 'Show Results',
-      bubbleStatsHint: 'Click to open stats, long-press to open panel',
-      bubbleToggleHint: 'Click to show/hide blocked results, long-press to open panel',
-      bubbleSelectorsHint: 'Click to open custom engine, long-press to open panel',
+      bubbleOpen: 'Open Panel', bubbleStats: 'Open Stats', bubbleToggle: 'Show Results',
+      hintStats: 'Click to open stats, long-press to open panel',
+      hintToggle: 'Click to show/hide blocked results, long-press to open panel',
+      hintSelectors: 'Click to open custom engine, long-press to open panel',
       fileImportFailed: 'Import failed, file content is not valid rules', importClearConfirm: 'The imported file contains no rules. Clear all local rules?',
       whitelistResult: 'This result is whitelisted',
       highlightRules: 'Highlight Rules', menuHighlightColor: '🎨 Highlight Colors',
-      hlColorTitle: 'Highlight Colors', hlColorReset: 'Reset', resetPending: 'Reset, takes effect after saving', hlColorHint: 'Click a swatch to apply it quickly.',
+      hlTitle: 'Highlight Colors', hlReset: 'Reset', resetPending: 'Reset, takes effect after saving', hlHint: 'Click a swatch to apply it quickly.',
       errorWord: 'Error',
       duplicateRules: 'Duplicate Rules', invalidRule: 'Invalid rule',
-      hlColorError: 'Highlight index must be > 0',
+      hlError: 'Highlight index must be > 0',
       ifParenError: 'Unbalanced @if(...) parentheses',
       condRegexError: 'Invalid condition regex: {part}',
       regexError: 'Invalid regex', urlError: 'Invalid URL rule',
@@ -992,18 +1040,23 @@
       emptyIfCondition: '@if() condition cannot be empty', unknownIfCondition: 'Unknown @if condition: {part}',
       condExprError: 'Syntax error in @if expression: {part}',
       invalidUrlWildcard: 'Invalid URL wildcard format: {rule}', elementRuleUnsupported: 'Element rules are not supported',
-      menuCustomSelectors: 'Custom Engine', selectorPanelTitle: 'Engine Selectors',
-      selectorHint: 'If you don\'t know what it is for, do not modify it.',
-      selectorJsonError: 'Failed to parse, check the format',
-      selectorReservedKey: 'Reserved key not allowed: {key}',
-      selectorInvalidKey: 'Engine id allows letters/digits/_/- only: {key}',
-      selectorInvalidRegex: 'Invalid match regex: {key}',
-      selectorInvalidCss: 'Invalid CSS selector: {key}.{field}: {value}',
-      selectorInvalidCommand: 'Invalid value command: {key}.{field}: {value}',
-      selectorFieldRequired: 'Required field: {key}.{field}',
-      selectorInvalidBool: 'Field must be a boolean: {key}.{field}',
+      menuCustomSelectors: 'Custom Engine', selPanelTitle: 'Engine Selectors',
+      selHint: 'If you don\'t know what it is for, do not modify it.',
+      selJsonError: 'Failed to parse, check the format',
+      selReservedKey: 'Reserved key not allowed: {key}',
+      selInvalidKey: 'Engine id allows letters/digits/_/- only: {key}',
+      selInvalidRegex: 'Invalid match regex: {key}',
+      selInvalidCss: 'Invalid CSS selector: {key}.{field}: {value}',
+      selInvalidCommand: 'Invalid value command: {key}.{field}: {value}',
+      selFieldRequired: 'Required field: {key}.{field}',
+      selInvalidBool: 'Field must be a boolean: {key}.{field}',
     }
   };
+  for (const langTexts of Object.values(LANG_TEXTS)) Object.assign(langTexts, LANG_SHARED);
+
+  function dbg(...args) { if (typeof currentConfig !== 'undefined' && currentConfig && currentConfig.debug) console.log('[屏蔽]', ...args); }
+  function dbgWarn(...args) { if (typeof currentConfig !== 'undefined' && currentConfig && currentConfig.debug) console.warn('[屏蔽]', ...args); }
+  function dbgError(...args) { if (typeof currentConfig !== 'undefined' && currentConfig && currentConfig.debug) console.error('[屏蔽]', ...args); }
 
   function newCompiledRules() {
     return {
@@ -1028,6 +1081,15 @@
 
   function escHtml(str) {
     return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function switchInput(id, checked, attrs = '') {
+    const idAttr = id ? ` id="${id}"` : '';
+    return `<input type="checkbox"${idAttr}${checked ? ' checked' : ''}${attrs ? ' ' + attrs : ''}><span class="serhl-slider"></span>`;
+  }
+
+  function switchControl(id, checked, attrs = '') {
+    return `<span class="serhl-switch">${switchInput(id, checked, attrs)}</span>`;
   }
 
   function showToast(message, type = 'info', duration = 3000) {
@@ -2254,7 +2316,7 @@
     if (!ruleToCheck) return { valid: true, errors: [] }; const errors = [];
     let hlN = null; const hlValMatch = ruleToCheck.match(/^@(\d+)(?=\s|$|\*:\/\/|https?:\/\/|\/|title\/|text\/|(?:title|text|host|path|url|scheme|u|t|site|engine|category|\$site|\$category)\s*(?:=~|\^=|\$=|\*=|=|:|\/)|(?:[(!]|@if\b))/i);
     if (hlValMatch) {
-      const N = parseInt(hlValMatch[1]); if (N < 1) return { valid: false, errors: [t('hlColorError')] };
+      const N = parseInt(hlValMatch[1]); if (N < 1) return { valid: false, errors: [t('hlError')] };
       hlN = N > 5 ? 1 : N; ruleToCheck = ruleToCheck.substring(hlValMatch[0].length).trim(); if (!ruleToCheck) return { valid: false, errors: [t('emptyPrefixRule')] };
     }
 
@@ -4056,6 +4118,10 @@
     }
   }
 
+  function refreshBubbleContent(statusBtn = document.getElementById('serhl-status')) {
+    if (statusBtn) updateBubbleContent(statusBtn, parseInt(statusBtn.dataset.blockedCount || 0));
+  }
+
   function updateStatus(blocked) {
     if (!isEngineSite()) return;
     function applyBubbleStatePosition(el) {
@@ -4152,7 +4218,7 @@
             right: status.style.right,
             isLeftHalf
           };
-          persistConfig(false); updateBubbleContent(status, parseInt(status.dataset.blockedCount || 0));
+          persistConfig(false); refreshBubbleContent(status);
         } else {
           applyBubbleStatePosition(status);
 
@@ -4222,7 +4288,7 @@
     }
     const status = document.getElementById('serhl-status');
     if (status) {
-      updateBubbleContent(status, parseInt(status.dataset.blockedCount || 0));
+      refreshBubbleContent(status);
     }
   }
 
@@ -4234,6 +4300,13 @@
     const fingerprint = JSON.stringify(currentConfig.rules || []);
     if (fingerprint !== _rulesFingerprint) { _rulesRevision++; _rulesFingerprint = fingerprint; }
     GM_setValue(CONFIG_KEY, currentConfig);
+  }
+
+  function setConfigField(key, value, apply) {
+    adoptStoredConfigBeforeWrite();
+    currentConfig[key] = value;
+    persistConfig(true);
+    if (typeof apply === 'function') apply();
   }
 
   const SETTINGS_PANEL_CHECKBOXES = {
@@ -4537,9 +4610,9 @@
                 <div class="serhl-compact-row">
                     <span style="font-size: 12px; color: #4a5568;">${t('blockRules')}</span>
                     <div style="display: flex; gap: 4px; flex: 0 0 auto;">
-                        <button id="serhl-import-file" class="serhl-button serhl-button-secondary" style="padding: 3px 8px; border: 1px solid transparent; min-width: 0 !important; width: auto !important; flex: 0 0 auto !important;">${t('import')}</button>
-                        <button id="serhl-export-file" class="serhl-button serhl-button-success" style="padding: 3px 8px; border: 1px solid transparent; min-width: 0 !important; width: auto !important; flex: 0 0 auto !important;">${t('export')}</button>
-                        <button id="serhl-open-settings" class="serhl-button serhl-button-secondary" style="padding: 3px 8px; border: 1px solid transparent; min-width: 0 !important; width: auto !important; flex: 0 0 auto !important;">${t('settingsBtn')}</button>
+                        <button id="serhl-import-file" class="serhl-button serhl-button-secondary" style="min-width: 0 !important; width: auto !important; flex: 0 0 auto !important;">${t('import')}</button>
+                        <button id="serhl-export-file" class="serhl-button serhl-button-success" style="min-width: 0 !important; width: auto !important; flex: 0 0 auto !important;">${t('export')}</button>
+                        <button id="serhl-open-settings" class="serhl-button serhl-button-secondary" style="min-width: 0 !important; width: auto !important; flex: 0 0 auto !important;">${t('settingsBtn')}</button>
                     </div>
                 </div>
                 <div class="serhl-rules-container" style="height: 205px;">
@@ -4667,7 +4740,7 @@
         const statusBtn = document.getElementById('serhl-status'); if (statusBtn) applyBubbleSize(statusBtn);
       });
       sizeSlider.addEventListener('change', function() {
-        const value = parseInt(this.value); adoptStoredConfigBeforeWrite(); currentConfig.bubbleSize = value; persistConfig(true);
+        const value = parseInt(this.value); setConfigField('bubbleSize', value);
       });
     }
 
@@ -4889,10 +4962,7 @@
     const settingsSwitch = (id, label, checked) => `
                 <label style="display: flex; align-items: center; flex: 1; justify-content: space-between; white-space: nowrap; cursor: pointer; font-size: 12px; color: #4a5568; margin: 0; padding: 0;">
                     <span style="display: flex; align-items: center; margin: 0; padding: 0;">
-                        <span class="serhl-switch">
-                            <input type="checkbox" id="${id}" ${checked ? 'checked' : ''}>
-                            <span class="serhl-slider"></span>
-                        </span>
+                        ${switchControl(id, checked)}
                         <span style="margin: 0; padding: 0;">${label}</span>
                     </span>
                 </label>`;
@@ -4915,7 +4985,7 @@
                 <h3 style="margin: 0; padding: 0; font-size: 13px; font-weight: 600;">${escHtml(t('settingsPanelTitle'))}</h3>
                 <span id="serhl-settings-close" style="cursor: pointer; font-size: 12px; line-height: 1; margin: 0; padding: 0;">❌</span>
             </div>
-            ${settingsHeader('settingsSecBlock')}
+            ${settingsHeader('secBlock')}
             ${settingsRow([
               { id: 'serhl-set-show-block-btn', labelKey: 'enableFeature', checked: currentConfig.showBlockBtn === true },
               { id: 'serhl-set-block-domain', labelKey: 'blockDomain', checked: currentConfig.blockDomain === true }
@@ -4924,7 +4994,7 @@
               { id: 'serhl-set-block-confirm', labelKey: 'doubleConfirm', checked: currentConfig.blockConfirm === true },
               { id: 'serhl-set-show-source', labelKey: 'showMatchedSource', checked: currentConfig.showMatchedSource !== false }
             ])}
-            ${settingsHeader('settingsSecUI')}
+            ${settingsHeader('secUI')}
             ${settingsRow([
               { id: 'serhl-set-show-bubble', labelKey: 'menuBubble', checked: currentConfig.showBubble === true },
               { id: 'serhl-set-show-count', labelKey: 'showCount', checked: currentConfig.showCount === true }
@@ -4933,7 +5003,7 @@
               { id: 'serhl-set-panel-centered', labelKey: 'menuCenter', checked: currentConfig.panelCentered === true },
               { id: 'serhl-set-bracket-highlight', labelKey: 'bracketHighlight', checked: currentConfig.bracketHighlight !== false }
             ])}
-            ${settingsHeader('settingsSecOther')}
+            ${settingsHeader('secOther')}
             ${settingsRow([
               { id: 'serhl-set-remove-redirects', labelKey: 'removeRedirects', checked: currentConfig.removeRedirects !== false },
               { id: 'serhl-set-error-detection', labelKey: 'menuErrorDetection', checked: currentConfig.errorDetection !== false }
@@ -4951,22 +5021,13 @@
                 ${settingsSelect('serhl-set-dark-mode', 'darkMode', [['system', t('darkSystem')], ['light', t('darkLight')], ['dark', t('darkDark')]], ['light', 'dark'].includes(currentConfig.darkMode) ? currentConfig.darkMode : 'system')}
             </div>
             <div style="display: flex; gap: 8px; margin: 5px 0 0; padding: 0;">
-                <div style="flex: 1; min-width: 0; margin: 0; padding: 0;">
-                    <label for="serhl-set-bubble-action" style="display: block; margin: 0 0 4px; padding: 0; cursor: pointer; font-size: 12px; color: #4a5568;">${t('menuBubbleAction')}</label>
-                    <select id="serhl-set-bubble-action" style="width: 100%; min-width: 0; margin: 0; font-size: 12px; padding: 3px 4px; border: 1px solid #cbd5e0; border-radius: 4px; background: #fff; color: #2d3748; cursor: pointer; outline: none; font-family: inherit;">
-                        <option value="openPanel" ${!['openStats', 'toggleHidden', 'openSelectors'].includes(currentConfig.bubbleAction) ? 'selected' : ''}>${t('menuBubbleActionOpen')}</option>
-                        <option value="openStats" ${currentConfig.bubbleAction === 'openStats' ? 'selected' : ''}>${t('menuBubbleActionStats')}</option>
-                        <option value="toggleHidden" ${currentConfig.bubbleAction === 'toggleHidden' ? 'selected' : ''}>${t('menuBubbleActionToggle')}</option>
-                        <option value="openSelectors" ${currentConfig.bubbleAction === 'openSelectors' ? 'selected' : ''}>${t('menuCustomSelectors')}</option>
-                    </select>
-                </div>
-                <div style="flex: 1; min-width: 0; margin: 0; padding: 0;">
-                    <label for="serhl-set-language" style="display: block; margin: 0 0 4px; padding: 0; cursor: pointer; font-size: 12px; color: #4a5568;">${t('menuLanguage')}</label>
-                    <select id="serhl-set-language" style="width: 100%; min-width: 0; margin: 0; font-size: 12px; padding: 3px 4px; border: 1px solid #cbd5e0; border-radius: 4px; background: #fff; color: #2d3748; cursor: pointer; outline: none; font-family: inherit;">
-                        <option value="zh-CN" ${currentConfig.language !== 'en' ? 'selected' : ''}>中文</option>
-                        <option value="en" ${currentConfig.language === 'en' ? 'selected' : ''}>English</option>
-                    </select>
-                </div>
+                ${settingsSelect('serhl-set-bubble-action', 'menuBubbleAction', [
+                  ['openPanel', t('bubbleOpen')],
+                  ['openStats', t('bubbleStats')],
+                  ['toggleHidden', t('bubbleToggle')],
+                  ['openSelectors', t('menuCustomSelectors')]
+                ], ['openStats', 'toggleHidden', 'openSelectors'].includes(currentConfig.bubbleAction) ? currentConfig.bubbleAction : 'openPanel')}
+                ${settingsSelect('serhl-set-language', 'menuLanguage', [['zh-CN', '中文'], ['en', 'English']], currentConfig.language === 'en' ? 'en' : 'zh-CN')}
             </div>
         `;
 
@@ -4978,55 +5039,54 @@
     };
 
     const settingsDefs = [
-      { id: 'serhl-set-remove-redirects', key: 'removeRedirects', apply: () => { forceReprocessAll(); } },
-      { id: 'serhl-set-show-block-btn', key: 'showBlockBtn', apply: () => { forceReprocessAll(); } },
-      { id: 'serhl-set-block-domain', key: 'blockDomain', apply: null },
-      { id: 'serhl-set-block-confirm', key: 'blockConfirm', apply: null },
-      { id: 'serhl-set-show-source', key: 'showMatchedSource', apply: () => {
+      { id: 'serhl-set-remove-redirects', apply: () => { forceReprocessAll(); } },
+      { id: 'serhl-set-show-block-btn', apply: () => { forceReprocessAll(); } },
+      { id: 'serhl-set-block-domain', apply: null },
+      { id: 'serhl-set-block-confirm', apply: null },
+      { id: 'serhl-set-show-source', apply: () => {
         document.querySelectorAll('[data-is-blocked="true"]').forEach(el => {
           if (currentConfig.showMatchedSource === false) removeMatchedRuleLabel(el); else if (showHiddenResults) addMatchedRuleLabel(el);
         });
       } },
-      { id: 'serhl-set-show-bubble', key: 'showBubble', apply: () => { updateStatus(document.querySelectorAll('[data-is-blocked="true"]').length); } },
-      { id: 'serhl-set-show-count', key: 'showCount', apply: () => { const s = document.getElementById('serhl-status'); if (s) updateBubbleContent(s, parseInt(s.dataset.blockedCount || 0)); } },
-      { id: 'serhl-set-panel-centered', key: 'panelCentered', apply: () => {
+      { id: 'serhl-set-show-bubble', apply: () => { updateStatus(document.querySelectorAll('[data-is-blocked="true"]').length); } },
+      { id: 'serhl-set-show-count', apply: () => refreshBubbleContent() },
+      { id: 'serhl-set-panel-centered', apply: () => {
         applyPanelPosition(document.getElementById('serhl-panel')); applyPanelPosition(document.getElementById('serhl-settings-panel'));
       } },
-      { id: 'serhl-set-bracket-highlight', key: 'bracketHighlight', apply: () => { document.querySelectorAll('.serhl-bracket-hit').forEach(h => { h.style.display = 'none'; }); } },
-      { id: 'serhl-set-disable-block', key: 'enabled', invert: true, apply: () => { forceReprocessAll(); } },
-      { id: 'serhl-set-debug', key: 'debug', apply: () => { exposeDebugApi(); } },
-      { id: 'serhl-set-error-detection', key: 'errorDetection', apply: () => {
+      { id: 'serhl-set-bracket-highlight', apply: () => { document.querySelectorAll('.serhl-bracket-hit').forEach(h => { h.style.display = 'none'; }); } },
+      { id: 'serhl-set-disable-block', apply: () => { forceReprocessAll(); } },
+      { id: 'serhl-set-debug', apply: () => { exposeDebugApi(); } },
+      { id: 'serhl-set-error-detection', apply: () => {
         updateLineNumbers(); const statsPanel = document.getElementById('serhl-stats-panel'); if (statsPanel && statsPanel.style.display === 'flex') updateStatsContent();
       } },
-      { id: 'serhl-set-collapse-mode', key: 'collapseMode', apply: () => {
+      { id: 'serhl-set-collapse-mode', apply: () => {
         applyCollapseMode(); forceReprocessAll();
         if (currentConfig.collapseMode === true) showToast(t('collapseModeHint'), 'info');
       } },
-      { id: 'serhl-set-highlight-whitelist', key: 'highlightWhitelist', apply: () => {
+      { id: 'serhl-set-highlight-whitelist', apply: () => {
         forceReprocessAll();
         if (currentConfig.highlightWhitelist === true) showToast(t('highlightWhitelistHint'), 'info');
       } }
     ];
-    settingsDefs.forEach(sw => {
-      const el = document.getElementById(sw.id);
-      if (el) {
-        el.addEventListener('change', function() {
-          adoptStoredConfigBeforeWrite(); currentConfig[sw.key] = sw.invert ? !this.checked : this.checked; persistConfig(true); if (sw.apply) sw.apply();
-        });
-      }
+    settingsDefs.forEach(({ id, apply }) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('change', function() {
+        setConfigField(SETTINGS_PANEL_CHECKBOXES[id], INVERTED_SETTINGS_CHECKBOXES.has(id) ? !this.checked : this.checked, apply);
+      });
     });
 
     const uiScaleSelect = document.getElementById('serhl-set-ui-scale');
     if (uiScaleSelect) {
       uiScaleSelect.addEventListener('change', function() {
-        adoptStoredConfigBeforeWrite(); currentConfig.uiScale = this.value; persistConfig(true); applyUiScale();
+        setConfigField('uiScale', this.value, applyUiScale);
       });
     }
 
     const darkModeSelect = document.getElementById('serhl-set-dark-mode');
     if (darkModeSelect) {
       darkModeSelect.addEventListener('change', function() {
-        adoptStoredConfigBeforeWrite(); currentConfig.darkMode = this.value; persistConfig(true); applyDarkModeClass();
+        setConfigField('darkMode', this.value, applyDarkModeClass);
       });
     }
 
@@ -5034,19 +5094,19 @@
     if (bubbleActionSelect) {
       bubbleActionSelect.addEventListener('change', function() {
         const wasToggleMode = currentConfig.bubbleAction === 'toggleHidden';
-        adoptStoredConfigBeforeWrite(); currentConfig.bubbleAction = this.value; persistConfig(true);
+        setConfigField('bubbleAction', this.value);
         if (wasToggleMode && this.value !== 'toggleHidden' && showHiddenResults) toggleHiddenResults();
-        const statusBtn = document.getElementById('serhl-status'); if (statusBtn) updateBubbleContent(statusBtn, parseInt(statusBtn.dataset.blockedCount || 0));
-        if (this.value === 'toggleHidden') showToast(t('bubbleToggleHint'), 'info');
-        else if (this.value === 'openStats') showToast(t('bubbleStatsHint'), 'info');
-        else if (this.value === 'openSelectors') showToast(t('bubbleSelectorsHint'), 'info');
+        refreshBubbleContent();
+        if (this.value === 'toggleHidden') showToast(t('hintToggle'), 'info');
+        else if (this.value === 'openStats') showToast(t('hintStats'), 'info');
+        else if (this.value === 'openSelectors') showToast(t('hintSelectors'), 'info');
       });
     }
 
     const languageSelect = document.getElementById('serhl-set-language');
     if (languageSelect) {
       languageSelect.addEventListener('change', function() {
-        adoptStoredConfigBeforeWrite(); currentConfig.language = this.value; persistConfig(true); registerMenu();
+        setConfigField('language', this.value, registerMenu);
         if (typeof panel._cleanupClick === 'function') panel._cleanupClick();
         panel.remove(); showSettingsPanel();
       });
@@ -5091,8 +5151,10 @@
 
     const defaultHex = '#66CCFF'; const [ir, ig, ib] = hexToRgb(defaultHex); let [currentHue, currentSat, currentVal] = rgbToHsv(ir, ig, ib);
     panel.innerHTML = `
-      <h3 style="margin:0 0 1px;font-size:13px;line-height:1.2;color:#2d3748;font-weight:600;">${escHtml(t('hlColorTitle'))}</h3>
-      <div style="font-size:11px;color:#718096;margin:0 0 3px;">${t('hlColorHint')}</div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin:0 0 3px;">
+        <h3 style="margin:0;font-size:13px;line-height:1.2;color:#2d3748;font-weight:600;flex:0 0 auto;">${escHtml(t('hlTitle'))}</h3>
+        <div style="font-size:11px;color:#718096;line-height:1.35;text-align:right;margin-left:auto;min-width:0;overflow-wrap:anywhere;">${t('hlHint')}</div>
+      </div>
       <div style="display:flex;gap:2px;align-items:stretch;">
         <div id="serhl-hlcolor-left" style="flex:0 0 auto;display:flex;flex-direction:column;height:132px;">
           ${rowsHtml}
@@ -5112,7 +5174,7 @@
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:5px;">
         <button id="serhl-hlcolor-save" class="serhl-button serhl-button-primary" style="flex:1;">${escHtml(t('save'))}</button>
         <button id="serhl-hlcolor-cancel" class="serhl-button serhl-button-secondary" style="flex:1;">${escHtml(t('cancel'))}</button>
-        <button id="serhl-hlcolor-reset" class="serhl-button serhl-button-danger" style="flex:1;">${escHtml(t('hlColorReset'))}</button>
+        <button id="serhl-hlcolor-reset" class="serhl-button serhl-button-danger" style="flex:1;">${escHtml(t('hlReset'))}</button>
       </div>
     `;
 
@@ -5220,7 +5282,7 @@
         }
         newColors[i] = val;
       }
-      if (hasError) return; adoptStoredConfigBeforeWrite(); currentConfig.highlightColors = newColors; persistConfig(true); forceReprocessAll(); showToast(t('saved'), 'success');
+      if (hasError) return; setConfigField('highlightColors', newColors, () => { forceReprocessAll(); showToast(t('saved'), 'success'); });
     };
 
     document.getElementById('serhl-hlcolor-reset').onclick = () => {
@@ -5387,61 +5449,61 @@
   }
 
     function validateUserSelectors(config) {
-    if (!config || typeof config !== 'object' || Array.isArray(config)) return [t('selectorJsonError')];
+    if (!config || typeof config !== 'object' || Array.isArray(config)) return [t('selJsonError')];
     const errors = [];
     const css = (v, field, label, extra) => {
-      if (typeof v !== 'string' || !v.trim()) { errors.push(t('selectorFieldRequired', { key: label, field })); return; }
-      try { if (extra && hasTopLevelComma(v)) throw 0; if (!(extra ? isValidCssSelector(':scope > :nth-child(1) ' + v) : isValidCssSelector(v))) throw 0; } catch (_) { errors.push(t('selectorInvalidCss', { key: label, field, value: v })); return; }
-      if (hasPseudoElement(v)) errors.push(t('selectorInvalidCss', { key: label, field, value: v }));
+      if (typeof v !== 'string' || !v.trim()) { errors.push(t('selFieldRequired', { key: label, field })); return; }
+      try { if (extra && hasTopLevelComma(v)) throw 0; if (!(extra ? isValidCssSelector(':scope > :nth-child(1) ' + v) : isValidCssSelector(v))) throw 0; } catch (_) { errors.push(t('selInvalidCss', { key: label, field, value: v })); return; }
+      if (hasPseudoElement(v)) errors.push(t('selInvalidCss', { key: label, field, value: v }));
     };
     const rootField = (v, field, label) => {
       if (typeof v === 'string') { css(v, field, label); return; }
-      if (!Array.isArray(v) || typeof v[0] !== 'string') { errors.push(t('selectorInvalidCommand', { key: label, field, value: JSON.stringify(v) })); return; }
+      if (!Array.isArray(v) || typeof v[0] !== 'string') { errors.push(t('selInvalidCommand', { key: label, field, value: JSON.stringify(v) })); return; }
       if (v[0] === 'selector') { css(v[1], field, label); return; }
       if (v[0] === 'upward') {
-        if (typeof v[1] === 'string') { if (!v[1].trim()) errors.push(t('selectorFieldRequired', { key: label, field: field + '.level' })); else css(v[1], field + '.level', label); }
-        else { const level = Number(v[1]); if (!Number.isInteger(level) || level < 0) errors.push(t('selectorFieldRequired', { key: label, field: field + '.level' })); }
-        if (v[2] === undefined) errors.push(t('selectorFieldRequired', { key: label, field: field + '.inner' }));
+        if (typeof v[1] === 'string') { if (!v[1].trim()) errors.push(t('selFieldRequired', { key: label, field: field + '.level' })); else css(v[1], field + '.level', label); }
+        else { const level = Number(v[1]); if (!Number.isInteger(level) || level < 0) errors.push(t('selFieldRequired', { key: label, field: field + '.level' })); }
+        if (v[2] === undefined) errors.push(t('selFieldRequired', { key: label, field: field + '.inner' }));
         else rootField(v[2], field, label);
         return;
       }
-      errors.push(t('selectorInvalidCommand', { key: label, field, value: JSON.stringify(v) }));
+      errors.push(t('selInvalidCommand', { key: label, field, value: JSON.stringify(v) }));
     };
     const el = (v, field, label) => {
       if (v == null) return;
       if (typeof v === 'string') { css(v, field, label); return; }
-      if (!Array.isArray(v) || typeof v[0] !== 'string') { errors.push(t('selectorInvalidCommand', { key: label, field, value: JSON.stringify(v) })); return; }
-      if (v[0] === 'upward') { if (typeof v[1] === 'string') css(v[1], field, label); else if (typeof v[1] !== 'number') errors.push(t('selectorInvalidCommand', { key: label, field, value: JSON.stringify(v) })); el(v[2], field, label); }
+      if (!Array.isArray(v) || typeof v[0] !== 'string') { errors.push(t('selInvalidCommand', { key: label, field, value: JSON.stringify(v) })); return; }
+      if (v[0] === 'upward') { if (typeof v[1] === 'string') css(v[1], field, label); else if (typeof v[1] !== 'number') errors.push(t('selInvalidCommand', { key: label, field, value: JSON.stringify(v) })); el(v[2], field, label); }
       else if (v[0] === 'selector') { css(v[1], field, label); el(v[2], field, label); }
-      else errors.push(t('selectorInvalidCommand', { key: label, field, value: JSON.stringify(v) }));
+      else errors.push(t('selInvalidCommand', { key: label, field, value: JSON.stringify(v) }));
     };
     const cmd = (v, field, label) => {
-      if (!Array.isArray(v) || typeof v[0] !== 'string') { errors.push(t('selectorInvalidCommand', { key: label, field, value: JSON.stringify(v) })); return; }
+      if (!Array.isArray(v) || typeof v[0] !== 'string') { errors.push(t('selInvalidCommand', { key: label, field, value: JSON.stringify(v) })); return; }
       const ty = v[0], a = v[1], b = v[2], c = v[3];
-      const req = (x, f) => { if (typeof x !== 'string' || !x) errors.push(t('selectorFieldRequired', { key: label, field: f })); };
-      const re = (x, f) => { const ok = x instanceof RegExp ? true : (x && typeof x === 'object' && typeof x.source === 'string' ? !!x.source : (typeof x === 'string' && x)); if (!ok) { errors.push(t('selectorFieldRequired', { key: label, field: f })); return; } try { x instanceof RegExp ? new RegExp(x.source, x.flags) : (x && typeof x.source === 'string' ? new RegExp(x.source, sanitizeRegexFlags(x.flags)) : new RegExp(x)); } catch (_) { errors.push(t('selectorInvalidRegex', { key: label })); } };
+      const req = (x, f) => { if (typeof x !== 'string' || !x) errors.push(t('selFieldRequired', { key: label, field: f })); };
+      const re = (x, f) => { const ok = x instanceof RegExp ? true : (x && typeof x === 'object' && typeof x.source === 'string' ? !!x.source : (typeof x === 'string' && x)); if (!ok) { errors.push(t('selFieldRequired', { key: label, field: f })); return; } try { x instanceof RegExp ? new RegExp(x.source, x.flags) : (x && typeof x.source === 'string' ? new RegExp(x.source, sanitizeRegexFlags(x.flags)) : new RegExp(x)); } catch (_) { errors.push(t('selInvalidRegex', { key: label })); } };
       switch (ty) {
-        case 'or': if (!Array.isArray(a)) errors.push(t('selectorInvalidCommand', { key: label, field, value: JSON.stringify(v) })); else a.forEach((x) => cmd(x, field, label)); if (b !== undefined && (typeof b === 'string' || (Array.isArray(b) && (b[0] === 'selector' || b[0] === 'upward')))) el(b, field, label); break;
+        case 'or': if (!Array.isArray(a)) errors.push(t('selInvalidCommand', { key: label, field, value: JSON.stringify(v) })); else a.forEach((x) => cmd(x, field, label)); if (b !== undefined && (typeof b === 'string' || (Array.isArray(b) && (b[0] === 'selector' || b[0] === 'upward')))) el(b, field, label); break;
         case 'attribute': req(a, field); el(b, field, label); break;
         case 'property': req(a, field); el(b, field, label); break;
         case 'text': el(a, field, label); break;
         case 'queryParam': req(a, field); cmd(b, field, label); break;
-        case 'base64Url': { const names = Array.isArray(a) ? a : [a]; if (!names.length || !names.every((x) => typeof x === 'string' && x)) errors.push(t('selectorFieldRequired', { key: label, field })); if (b !== undefined) el(b, field, label); break; }
+        case 'base64Url': { const names = Array.isArray(a) ? a : [a]; if (!names.length || !names.every((x) => typeof x === 'string' && x)) errors.push(t('selFieldRequired', { key: label, field })); if (b !== undefined) el(b, field, label); break; }
         case 'jsonParse': case 'urlDecode': case 'base64Decode': cmd(a, field, label); break;
         case 'prefix': req(a, field); cmd(b, field, label); break;
         case 'rejectEngineHost': case 'normalizeUrl': case 'rejectOpaqueRedirect': cmd(a, field, label); break;
-        case 'jsonPath': if (typeof a !== 'string') errors.push(t('selectorFieldRequired', { key: label, field })); cmd(b, field, label); break;
+        case 'jsonPath': if (typeof a !== 'string') errors.push(t('selFieldRequired', { key: label, field })); cmd(b, field, label); break;
         case 'regexInclude': case 'regexExclude': re(a, field); cmd(b, field, label); break;
         case 'regexSubstitute': re(a, field); req(b, field); cmd(c, field, label); break;
         case 'const': break;
-        default: errors.push(t('selectorInvalidCommand', { key: label, field, value: JSON.stringify(v) }));
+        default: errors.push(t('selInvalidCommand', { key: label, field, value: JSON.stringify(v) }));
       }
     };
     const valueField = (val, field, mode, label) => {
       if (val === undefined) return;
       if (isCommandArray(val)) { cmd(val, field, label); return; }
       const list = Array.isArray(val) ? val : (typeof val === 'string' ? [val] : null);
-      if (!list || !list.every((x) => typeof x === 'string' && x)) { errors.push(t('selectorInvalidCommand', { key: label, field, value: JSON.stringify(val) })); return; }
+      if (!list || !list.every((x) => typeof x === 'string' && x)) { errors.push(t('selInvalidCommand', { key: label, field, value: JSON.stringify(val) })); return; }
       for (const s of list) css(s, field, label);
     };
     const def = (d, label, isPage) => {
@@ -5450,29 +5512,29 @@
         if (typeof rawMatch === 'string' && rawMatch) {
           const lit = parseRegexLiteral(rawMatch); const badLit = isRegexLiteralStr(rawMatch) ? getInvalidRegexFlags(lit.flags) : '';
           if (badLit) errors.push(t('invalidRegexFlags', { flags: badLit }));
-          else { try { isRegexLiteralStr(rawMatch) ? new RegExp(lit.source, lit.flags) : new RegExp(rawMatch); } catch (e) { errors.push(t('selectorInvalidRegex', { key: label })); } }
+          else { try { isRegexLiteralStr(rawMatch) ? new RegExp(lit.source, lit.flags) : new RegExp(rawMatch); } catch (e) { errors.push(t('selInvalidRegex', { key: label })); } }
         } else if (rawMatch && typeof rawMatch === 'object' && typeof rawMatch.source === 'string' && rawMatch.source) {
-          try { new RegExp(rawMatch.source, sanitizeRegexFlags(rawMatch.flags)); } catch (e) { errors.push(t('selectorInvalidRegex', { key: label })); }
+          try { new RegExp(rawMatch.source, sanitizeRegexFlags(rawMatch.flags)); } catch (e) { errors.push(t('selInvalidRegex', { key: label })); }
           const badFlags = getInvalidRegexFlags(String(rawMatch.flags || '')); if (badFlags) errors.push(t('invalidRegexFlags', { flags: badFlags }));
-        } else errors.push(t('selectorFieldRequired', { key: label, field }));
+        } else errors.push(t('selFieldRequired', { key: label, field }));
       };
       regexField(d.includeRegex !== undefined ? d.includeRegex : d.match, 'includeRegex');
       regexField(d.excludeRegex, 'excludeRegex');
       if (d.matches !== undefined) {
         const list = Array.isArray(d.matches) ? d.matches : (typeof d.matches === 'string' ? [d.matches] : null);
-        if (!list || !list.length || !list.every((x) => typeof x === 'string' && x.trim())) errors.push(t('selectorFieldRequired', { key: label, field: 'matches' }));
-        else for (const p of list) if (!matchPatternToRegex(p)) errors.push(t('selectorInvalidRegex', { key: label }));
+        if (!list || !list.length || !list.every((x) => typeof x === 'string' && x.trim())) errors.push(t('selFieldRequired', { key: label, field: 'matches' }));
+        else for (const p of list) if (!matchPatternToRegex(p)) errors.push(t('selInvalidRegex', { key: label }));
       }
       if (d.excludeMatches !== undefined) {
         const list = Array.isArray(d.excludeMatches) ? d.excludeMatches : (typeof d.excludeMatches === 'string' ? [d.excludeMatches] : null);
-        if (!list || !list.length || !list.every((x) => typeof x === 'string' && x.trim())) errors.push(t('selectorFieldRequired', { key: label, field: 'excludeMatches' }));
-        else for (const p of list) if (!matchPatternToRegex(p)) errors.push(t('selectorInvalidRegex', { key: label }));
+        if (!list || !list.length || !list.every((x) => typeof x === 'string' && x.trim())) errors.push(t('selFieldRequired', { key: label, field: 'excludeMatches' }));
+        else for (const p of list) if (!matchPatternToRegex(p)) errors.push(t('selInvalidRegex', { key: label }));
       }
       const root = d.root !== undefined ? d.root : d.containers;
       const hasPages = Array.isArray(d.pages) ? d.pages.length > 0 : !!(d.pages && typeof d.pages === 'object' && Object.keys(d.pages).length);
       const onlyDisabled = !isPage && d.disabled !== undefined && Object.keys(d).every((k) => k === 'disabled' || k === 'name');
-      if (root !== undefined) rootField(root, 'root', label); else if (!isPage && !hasPages && !onlyDisabled) errors.push(t('selectorFieldRequired', { key: label, field: 'root' }));
-      if (!isPage && !onlyDisabled && !getBaseSelectors()[label] && d.includeRegex === undefined && d.match === undefined && d.matches === undefined) errors.push(t('selectorFieldRequired', { key: label, field: 'includeRegex/matches' }));
+      if (root !== undefined) rootField(root, 'root', label); else if (!isPage && !hasPages && !onlyDisabled) errors.push(t('selFieldRequired', { key: label, field: 'root' }));
+      if (!isPage && !onlyDisabled && !getBaseSelectors()[label] && d.includeRegex === undefined && d.match === undefined && d.matches === undefined) errors.push(t('selFieldRequired', { key: label, field: 'includeRegex/matches' }));
       const url = d.url !== undefined ? d.url : d.links;
       if (url !== undefined) valueField(url, 'url', 'link', label);
       if (d.title !== undefined) valueField(d.title, 'title', 'text', label);
@@ -5480,10 +5542,10 @@
       if (d.titles !== undefined) valueField(d.titles, 'titles', 'text', label);
       if (d.extraSelector !== undefined) {
         const list = Array.isArray(d.extraSelector) ? d.extraSelector : (typeof d.extraSelector === 'string' ? [d.extraSelector] : null);
-        if (!list || !list.every((x) => typeof x === 'string' && x)) errors.push(t('selectorFieldRequired', { key: label, field: 'extraSelector' }));
+        if (!list || !list.every((x) => typeof x === 'string' && x)) errors.push(t('selFieldRequired', { key: label, field: 'extraSelector' }));
         else for (const s of list) {
           const parts = splitTopLevelSelectorList(s);
-          if (parts.length > 1 && !parts.every((p) => p.trim().startsWith('&'))) { errors.push(t('selectorInvalidCss', { key: label, field: 'extraSelector', value: s })); continue; }
+          if (parts.length > 1 && !parts.every((p) => p.trim().startsWith('&'))) { errors.push(t('selInvalidCss', { key: label, field: 'extraSelector', value: s })); continue; }
           for (const part of parts) {
             let sel = part.trim(); if (sel.startsWith('&')) sel = sel.slice(1).trim();
             if (sel) css(sel, 'extraSelector', label, true);
@@ -5492,100 +5554,100 @@
       }
       if (d.button !== undefined) {
         if (Array.isArray(d.button)) {
-          if (typeof d.button[0] !== 'string' || !d.button[0]) errors.push(t('selectorInvalidBool', { key: label, field: 'button' }));
+          if (typeof d.button[0] !== 'string' || !d.button[0]) errors.push(t('selInvalidBool', { key: label, field: 'button' }));
           const opts = d.button[1];
-          if (opts !== undefined && (!opts || typeof opts !== 'object' || Array.isArray(opts))) errors.push(t('selectorFieldRequired', { key: label, field: 'button.options' }));
-          else if (opts) for (const f of ['top', 'right', 'bottom', 'left', 'zIndex']) if (opts[f] !== undefined && typeof opts[f] !== 'string' && typeof opts[f] !== 'number') errors.push(t('selectorFieldRequired', { key: label, field: 'button.options.' + f }));
+          if (opts !== undefined && (!opts || typeof opts !== 'object' || Array.isArray(opts))) errors.push(t('selFieldRequired', { key: label, field: 'button.options' }));
+          else if (opts) for (const f of ['top', 'right', 'bottom', 'left', 'zIndex']) if (opts[f] !== undefined && typeof opts[f] !== 'string' && typeof opts[f] !== 'number') errors.push(t('selFieldRequired', { key: label, field: 'button.options.' + f }));
           if (d.button[2] !== undefined) {
             if (typeof d.button[2] === 'string') css(d.button[2], 'button.element', label);
             else el(d.button[2], 'button.element', label);
           }
         } else if (d.button !== false && d.button !== true) {
-          if (!d.button || typeof d.button !== 'object') errors.push(t('selectorInvalidBool', { key: label, field: 'button' }));
+          if (!d.button || typeof d.button !== 'object') errors.push(t('selInvalidBool', { key: label, field: 'button' }));
           else {
             for (const f of ['scope', 'require', 'requireSelf', 'exclude']) if (d.button[f] !== undefined) css(d.button[f], 'button.' + f, label);
             if (d.button.mount !== undefined) { if (Array.isArray(d.button.mount)) el(d.button.mount, 'button.mount', label); else css(d.button.mount, 'button.mount', label); }
-            if (d.button.style !== undefined && typeof d.button.style !== 'string') errors.push(t('selectorFieldRequired', { key: label, field: 'button.style' }));
-            if (d.button.inset && typeof d.button.inset === 'object') { for (const f of ['top', 'right', 'bottom', 'left']) if (d.button.inset[f] !== undefined && typeof d.button.inset[f] !== 'string' && typeof d.button.inset[f] !== 'number') errors.push(t('selectorFieldRequired', { key: label, field: 'button.inset.' + f })); }
-            if (d.button.zIndex !== undefined && typeof d.button.zIndex !== 'string' && typeof d.button.zIndex !== 'number') errors.push(t('selectorFieldRequired', { key: label, field: 'button.zIndex' }));
+            if (d.button.style !== undefined && typeof d.button.style !== 'string') errors.push(t('selFieldRequired', { key: label, field: 'button.style' }));
+            if (d.button.inset && typeof d.button.inset === 'object') { for (const f of ['top', 'right', 'bottom', 'left']) if (d.button.inset[f] !== undefined && typeof d.button.inset[f] !== 'string' && typeof d.button.inset[f] !== 'number') errors.push(t('selFieldRequired', { key: label, field: 'button.inset.' + f })); }
+            if (d.button.zIndex !== undefined && typeof d.button.zIndex !== 'string' && typeof d.button.zIndex !== 'number') errors.push(t('selFieldRequired', { key: label, field: 'button.zIndex' }));
           }
         }
       }
       if (d.blockedCss !== undefined) {
         const list = Array.isArray(d.blockedCss) ? d.blockedCss : (typeof d.blockedCss === 'string' ? [d.blockedCss] : null);
-        if (!list || !list.length || !list.every((x) => typeof x === 'string' && x.trim())) errors.push(t('selectorFieldRequired', { key: label, field: 'blockedCss' }));
+        if (!list || !list.length || !list.every((x) => typeof x === 'string' && x.trim())) errors.push(t('selFieldRequired', { key: label, field: 'blockedCss' }));
       }
       if (d.preserveSpace !== undefined && d.preserveSpace !== false && d.preserveSpace !== null) {
         const ps = normalizePreserveSpace(d.preserveSpace);
-        if (!ps) errors.push(t('selectorFieldRequired', { key: label, field: 'preserveSpace' }));
+        if (!ps) errors.push(t('selFieldRequired', { key: label, field: 'preserveSpace' }));
         else if (ps.container !== undefined) css(ps.container, 'preserveSpace.container', label);
       }
       if (d.site !== undefined) {
         const list = Array.isArray(d.site) ? d.site : (typeof d.site === 'string' ? normalizeSiteList(d.site) : null);
-        if (!list || !list.length || !list.every((x) => typeof x === 'string' && x.trim())) errors.push(t('selectorFieldRequired', { key: label, field: 'site' }));
+        if (!list || !list.length || !list.every((x) => typeof x === 'string' && x.trim())) errors.push(t('selFieldRequired', { key: label, field: 'site' }));
       }
       if (d.skip !== undefined) css(d.skip, 'skip', label);
       if (d.dedupeBy !== undefined) css(d.dedupeBy, 'dedupeBy', label);
-      if (d.priority !== undefined && (typeof d.priority !== 'number' || !isFinite(d.priority))) errors.push(t('selectorFieldRequired', { key: label, field: 'priority' }));
-      if (d.delay !== undefined && d.delay !== null && d.delay !== true && d.delay !== false && (typeof d.delay !== 'number' || !isFinite(d.delay) || d.delay < 0)) errors.push(t('selectorFieldRequired', { key: label, field: 'delay' }));
+      if (d.priority !== undefined && (typeof d.priority !== 'number' || !isFinite(d.priority))) errors.push(t('selFieldRequired', { key: label, field: 'priority' }));
+      if (d.delay !== undefined && d.delay !== null && d.delay !== true && d.delay !== false && (typeof d.delay !== 'number' || !isFinite(d.delay) || d.delay < 0)) errors.push(t('selFieldRequired', { key: label, field: 'delay' }));
       if (d.group !== undefined) {
-        if (!d.group || typeof d.group !== 'object' || Array.isArray(d.group)) errors.push(t('selectorFieldRequired', { key: label, field: 'group' }));
+        if (!d.group || typeof d.group !== 'object' || Array.isArray(d.group)) errors.push(t('selFieldRequired', { key: label, field: 'group' }));
         else {
           if (d.group.container !== undefined && d.group.container !== 'parent') css(d.group.container, 'group.container', label);
           if (d.group.members !== undefined) css(d.group.members, 'group.members', label);
-          if (d.group.hideAttr !== undefined && typeof d.group.hideAttr !== 'string') errors.push(t('selectorFieldRequired', { key: label, field: 'group.hideAttr' }));
+          if (d.group.hideAttr !== undefined && typeof d.group.hideAttr !== 'string') errors.push(t('selFieldRequired', { key: label, field: 'group.hideAttr' }));
         }
       }
       if (d.grid !== undefined) {
-        if (!d.grid || typeof d.grid !== 'object' || Array.isArray(d.grid)) errors.push(t('selectorFieldRequired', { key: label, field: 'grid' }));
+        if (!d.grid || typeof d.grid !== 'object' || Array.isArray(d.grid)) errors.push(t('selFieldRequired', { key: label, field: 'grid' }));
         else {
           if (d.grid.anchor !== undefined && d.grid.anchor !== 'grid') css(d.grid.anchor, 'grid.anchor', label);
           if (d.grid.cell !== undefined) css(d.grid.cell, 'grid.cell', label);
           if (d.grid.items !== undefined) { const ls = Array.isArray(d.grid.items) ? d.grid.items : [d.grid.items]; for (const s of ls) css(s, 'grid.items', label); }
           if (d.grid.has !== undefined) css(d.grid.has, 'grid.has', label);
-          if (d.grid.deepest !== undefined && typeof d.grid.deepest !== 'boolean') errors.push(t('selectorFieldRequired', { key: label, field: 'grid.deepest' }));
-          if (d.grid.hideAttr !== undefined && typeof d.grid.hideAttr !== 'string') errors.push(t('selectorFieldRequired', { key: label, field: 'grid.hideAttr' }));
+          if (d.grid.deepest !== undefined && typeof d.grid.deepest !== 'boolean') errors.push(t('selFieldRequired', { key: label, field: 'grid.deepest' }));
+          if (d.grid.hideAttr !== undefined && typeof d.grid.hideAttr !== 'string') errors.push(t('selFieldRequired', { key: label, field: 'grid.hideAttr' }));
         }
       }
       if (d.link !== undefined) {
-        if (!d.link || typeof d.link !== 'object' || Array.isArray(d.link)) errors.push(t('selectorFieldRequired', { key: label, field: 'link' }));
+        if (!d.link || typeof d.link !== 'object' || Array.isArray(d.link)) errors.push(t('selFieldRequired', { key: label, field: 'link' }));
         else {
-          if (d.link.redirects !== undefined && !Array.isArray(d.link.redirects)) errors.push(t('selectorFieldRequired', { key: label, field: 'link.redirects' }));
-          if (d.link.directAttrs !== undefined && !(typeof d.link.directAttrs === 'string' || (Array.isArray(d.link.directAttrs) && d.link.directAttrs.every((x) => typeof x === 'string' && x)))) errors.push(t('selectorFieldRequired', { key: label, field: 'link.directAttrs' }));
+          if (d.link.redirects !== undefined && !Array.isArray(d.link.redirects)) errors.push(t('selFieldRequired', { key: label, field: 'link.redirects' }));
+          if (d.link.directAttrs !== undefined && !(typeof d.link.directAttrs === 'string' || (Array.isArray(d.link.directAttrs) && d.link.directAttrs.every((x) => typeof x === 'string' && x)))) errors.push(t('selFieldRequired', { key: label, field: 'link.directAttrs' }));
           if (d.link.directScope !== undefined) css(d.link.directScope, 'link.directScope', label);
-          if (d.link.directProtocol !== undefined && typeof d.link.directProtocol !== 'string') errors.push(t('selectorFieldRequired', { key: label, field: 'link.directProtocol' }));
+          if (d.link.directProtocol !== undefined && typeof d.link.directProtocol !== 'string') errors.push(t('selFieldRequired', { key: label, field: 'link.directProtocol' }));
         }
       }
       if (d.command !== undefined) {
-        if (!d.command || typeof d.command !== 'object' || Array.isArray(d.command)) errors.push(t('selectorFieldRequired', { key: label, field: 'command' }));
+        if (!d.command || typeof d.command !== 'object' || Array.isArray(d.command)) errors.push(t('selFieldRequired', { key: label, field: 'command' }));
         else def(d.command, label + '.command', true);
       }
       if (d.commonProps !== undefined) {
-        if (!d.commonProps || typeof d.commonProps !== 'object' || Array.isArray(d.commonProps)) errors.push(t('selectorFieldRequired', { key: label, field: 'commonProps' }));
-        else for (const [k, v] of Object.entries(d.commonProps)) if (typeof v !== 'string') errors.push(t('selectorFieldRequired', { key: label, field: 'commonProps.' + k }));
+        if (!d.commonProps || typeof d.commonProps !== 'object' || Array.isArray(d.commonProps)) errors.push(t('selFieldRequired', { key: label, field: 'commonProps' }));
+        else for (const [k, v] of Object.entries(d.commonProps)) if (typeof v !== 'string') errors.push(t('selFieldRequired', { key: label, field: 'commonProps.' + k }));
       }
-      if (d.disabled !== undefined && d.disabled !== null && typeof d.disabled !== 'boolean') errors.push(t('selectorInvalidBool', { key: label, field: 'disabled' }));
+      if (d.disabled !== undefined && d.disabled !== null && typeof d.disabled !== 'boolean') errors.push(t('selInvalidBool', { key: label, field: 'disabled' }));
     };
     for (const key of Object.keys(config)) {
       const d = config[key];
-      if (key === 'other' || key === '__proto__') { errors.push(t('selectorReservedKey', { key })); continue; }
-      if (!/^[A-Za-z0-9_-]+$/.test(key)) { errors.push(t('selectorInvalidKey', { key })); continue; }
-      if (!d || typeof d !== 'object' || Array.isArray(d)) { errors.push(t('selectorFieldRequired', { key, field: 'match' })); continue; }
+      if (key === 'other' || key === '__proto__') { errors.push(t('selReservedKey', { key })); continue; }
+      if (!/^[A-Za-z0-9_-]+$/.test(key)) { errors.push(t('selInvalidKey', { key })); continue; }
+      if (!d || typeof d !== 'object' || Array.isArray(d)) { errors.push(t('selFieldRequired', { key, field: 'match' })); continue; }
       def(d, key, false);
       if (d.pages !== undefined) {
-        if (!d.pages || typeof d.pages !== 'object') errors.push(t('selectorFieldRequired', { key, field: 'pages' }));
+        if (!d.pages || typeof d.pages !== 'object') errors.push(t('selFieldRequired', { key, field: 'pages' }));
         else if (Array.isArray(d.pages)) {
           d.pages.forEach((page, idx) => {
-            if (!page || typeof page !== 'object' || Array.isArray(page)) { errors.push(t('selectorFieldRequired', { key, field: 'pages.' + idx })); return; }
+            if (!page || typeof page !== 'object' || Array.isArray(page)) { errors.push(t('selFieldRequired', { key, field: 'pages.' + idx })); return; }
             const cp = page.commonProps;
             const nm = typeof page.name === 'string' && page.name.trim() ? page.name.trim() : (cp && typeof cp === 'object' && !Array.isArray(cp) && typeof cp.$category === 'string' && cp.$category.trim() ? cp.$category.trim() : '');
-            if (!nm) { errors.push(t('selectorFieldRequired', { key, field: 'pages.' + idx + '.name' })); return; }
+            if (!nm) { errors.push(t('selFieldRequired', { key, field: 'pages.' + idx + '.name' })); return; }
             def(page, key + '.' + nm, true);
           });
         } else for (const pageName of Object.keys(d.pages)) {
           const page = d.pages[pageName];
-          if (!page || typeof page !== 'object' || Array.isArray(page)) { errors.push(t('selectorFieldRequired', { key, field: 'pages.' + pageName })); continue; }
-          if (!/^[A-Za-z0-9_-]+$/.test(pageName)) { errors.push(t('selectorInvalidKey', { key: key + '.' + pageName })); continue; }
+          if (!page || typeof page !== 'object' || Array.isArray(page)) { errors.push(t('selFieldRequired', { key, field: 'pages.' + pageName })); continue; }
+          if (!/^[A-Za-z0-9_-]+$/.test(pageName)) { errors.push(t('selInvalidKey', { key: key + '.' + pageName })); continue; }
           def(page, key + '.' + pageName, true);
         }
       }
@@ -5709,7 +5771,7 @@
 
     function parseSelectorText(text) {
     const fm = stripYamlFrontmatterText(text);
-    const fail = () => ({ config: null, errors: [t('selectorJsonError')] });
+    const fail = () => ({ config: null, errors: [t('selJsonError')] });
     let s = fm.text.trim(); if (!s) return fail();
     const normalizeRedirects = (link) => {
       if (link && Array.isArray(link.redirects)) for (const spec of link.redirects) { if (spec) for (const f of ['path', 'pathValue', 'hrefSuffix', 'stripPrefix']) { const v = spec[f]; if (v && typeof v === 'object' && !(v instanceof RegExp) && typeof v.source === 'string') { try { spec[f] = new RegExp(v.source, v.flags || ''); } catch (_) {} } } }
@@ -5881,13 +5943,13 @@
     const { panel, closePanel } = opened;
     panel.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                <h3 style="margin:0;font-size:14px;line-height:1.2;">${t('selectorPanelTitle')}</h3>
+                <h3 style="margin:0;font-size:14px;line-height:1.2;font-weight:600;">${t('selPanelTitle')}</h3>
                 <div style="display:flex;align-items:center;gap:6px;">
-                    <button id="serhl-selector-import" class="serhl-button serhl-button-secondary" style="padding: 3px 8px; border: 1px solid transparent;">${t('import')}</button>
-                    <button id="serhl-selector-export" class="serhl-button serhl-button-success" style="padding: 3px 8px; border: 1px solid transparent;">${t('export')}</button>
+                    <button id="serhl-selector-import" class="serhl-button serhl-button-secondary">${t('import')}</button>
+                    <button id="serhl-selector-export" class="serhl-button serhl-button-success">${t('export')}</button>
                 </div>
             </div>
-            <div style="font-size:11px;color:#718096;margin-bottom:6px;">${t('selectorHint')}</div>
+            <div style="font-size:11px;color:#718096;margin-bottom:6px;">${t('selHint')}</div>
             <div class="serhl-rules-container" style="height:255px;">
                 <div id="serhl-sel-line-numbers"></div>
                 <textarea id="serhl-sel-rules" spellcheck="false" wrap="off">${escHtml(serializeSelectors())}</textarea>
@@ -5895,7 +5957,7 @@
             <div style="display:flex;gap:6px;margin-top:8px;">
                 <button id="serhl-selector-save" class="serhl-button serhl-button-primary serhl-action-button" style="flex:2;">${t('save')}</button>
                 <button id="serhl-selector-cancel" class="serhl-button serhl-button-secondary serhl-action-button" style="flex:1;">${t('cancel')}</button>
-                <button id="serhl-selector-reset" class="serhl-button serhl-button-danger serhl-action-button" style="flex:1;">${t('hlColorReset')}</button>
+                <button id="serhl-selector-reset" class="serhl-button serhl-button-danger serhl-action-button" style="flex:1;">${t('hlReset')}</button>
             </div>
         `;
 
@@ -5918,7 +5980,7 @@
 
     document.getElementById('serhl-selector-import').onclick = () => {
       importSelectorsFromFile(textarea, () => {
-        const parsed = parseSelectorText(textarea.value); const errors = parsed.errors && parsed.errors.length ? parsed.errors : (parsed.config ? validateUserSelectors(parsed.config) : [t('selectorJsonError')]);
+        const parsed = parseSelectorText(textarea.value); const errors = parsed.errors && parsed.errors.length ? parsed.errors : (parsed.config ? validateUserSelectors(parsed.config) : [t('selJsonError')]);
         showError(errors); updateLineNumbers('selectors');
       });
     };
@@ -5934,7 +5996,7 @@
     document.getElementById('serhl-selector-save').onclick = () => {
       const parsed = parseSelectorText(textarea.value);
       if (!parsed.config || parsed.errors.length) {
-        showError(parsed.errors.length ? parsed.errors : [t('selectorJsonError')]); return;
+        showError(parsed.errors.length ? parsed.errors : [t('selJsonError')]); return;
       }
       const errors = validateUserSelectors(parsed.config);
       if (errors.length) {
@@ -6060,7 +6122,7 @@
       const hasHeader = !!(parsedHeader.settings || parsedHeader.selectors);
       if (isNonRuleTextResponse(parsedHeader.rest, hasHeader, true)) { showToast(t('fileImportFailed'), 'error'); return; }
       if (parsedHeader.invalidSelectors) {
-        showToast(t('selectorJsonError'), 'error');
+        showToast(t('selJsonError'), 'error');
         if (!hasHeader && !hasEffectiveRules(parsedHeader.rest)) return;
       }
       const bodyRules = filterValidRuleLines(parsedHeader.rest);
@@ -6099,8 +6161,8 @@
   function showExportMenu(anchor) {
     closeExportMenu(); _exportPick = loadExportPick();
     const menu = document.createElement('div'); menu.id = 'serhl-export-menu'; menu.style.visibility = 'hidden'; const scale = currentUiScale(); if (scale !== 1) menu.style.zoom = String(scale);
-    const opt = (key, labelKey) => `<label><span class="serhl-switch"><input type="checkbox" data-export="${key}" ${_exportPick[key] ? 'checked' : ''}><span class="serhl-slider"></span></span><span>${t(labelKey)}</span></label>`;
-    menu.innerHTML = `<div class="serhl-export-grid">${opt('rules', 'exportOptRules')}${opt('settings', 'exportOptSettings')}${opt('engine', 'exportOptEngine')}</div><div class="serhl-export-btns"><button id="serhl-export-ok" class="serhl-button serhl-button-primary">${t('bcConfirm')}</button><button id="serhl-export-cancel" class="serhl-button serhl-button-secondary">${t('cancel')}</button></div>`;
+    const opt = (key, labelKey) => `<label>${switchControl('', _exportPick[key], 'data-export="' + key + '"')}<span>${t(labelKey)}</span></label>`;
+    menu.innerHTML = `<div class="serhl-export-grid">${opt('rules', 'expRules')}${opt('settings', 'expSettings')}${opt('engine', 'expEngine')}</div><div class="serhl-export-btns"><button id="serhl-export-ok" class="serhl-button serhl-button-primary">${t('bcConfirm')}</button><button id="serhl-export-cancel" class="serhl-button serhl-button-secondary">${t('cancel')}</button></div>`;
     document.body.appendChild(menu);
     const rect = anchor.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight;
     let top = rect.bottom / scale + 6; if (top + mh > innerHeight / scale - 4) top = Math.max(4, rect.top / scale - mh - 6);
