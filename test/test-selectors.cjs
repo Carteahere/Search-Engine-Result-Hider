@@ -243,6 +243,9 @@ check('选择器-022: 自定义分类按match识别容器生效且Bing查询串�
 api.setHost('www.google.com'); api.setHref('https://www.google.com/');
 const parseCondition = new Function('getSelectors', 'var _siteAliasMap = null;' + extractFn(src, 'normalizeSiteList') + extractFn(src, 'siteAliasMap') + extractFn(src, 'siteKey') + extractFn(src, 'hostLabelToASCII') + extractFn(src, 'toASCIIHostname') + extractFn(src, 'parseConditionPart') + '; return parseConditionPart;')(() => api.getSelectors());
 check('选择器-023: duckduckgo/ddg为Lite别名且yahoo与yahoo_japan不互别名支持yahoo-japan', parseCondition('$site=duckduckgo', 'duckduckgo_lite', 'lite.duckduckgo.com').static === true && parseCondition('$site=ddg', 'duckduckgo_lite', 'lite.duckduckgo.com').static === true && parseCondition('$site=duckduckgo_lite', 'duckduckgo_lite', 'lite.duckduckgo.com').static === true && parseCondition('$site=duckduckgo', 'duckduckgo', 'duckduckgo.com').static === true && parseCondition('$site=yahoo', 'yahoo', 'search.yahoo.com').static === true && parseCondition('$site=yahoo_japan', 'yahoo_japan', 'search.yahoo.co.jp').static === true && parseCondition('$site=yahoo-japan', 'yahoo_japan', 'search.yahoo.co.jp').static === true && parseCondition('$site=yahooJapan', 'yahoo_japan', 'search.yahoo.co.jp').static === false && parseCondition('$site=yahoo', 'yahoo_japan', 'search.yahoo.co.jp').static === false && parseCondition('$site=yahoo_japan', 'yahoo', 'search.yahoo.com').static === false);
+api.setStore({}); api.setHost('dzen.ru'); api.setHref('https://dzen.ru/news/search?text=x');
+check('选择器-110: dzen.ru/news按yandex新闻分类命中article', api.getSearchEngine() === 'yandex' && api.getSearchCategory() === 'news' && api.getRootSelector('yandex') === 'article');
+api.setHost('www.google.com'); api.setHref('https://www.google.com/');
 
   // ---- SERPINFO 形状：pages 对象 + commonProps + serh + & 关联选择器 + button 元组 ----
   const pageCfg = {
@@ -1695,6 +1698,16 @@ return { parseSelectorText, validateUserSelectors, pruneUserSelectors, SELECTORS
     return ids.length >= 8 && ids.every((id) => s[id].pages.images.button === false) && s.google.button.exclude.includes('#hdtb') && s.google.excludeRegex instanceof RegExp && s.google.excludeRegex.test('https://www.google.com/maps') && !s.google.excludeRegex.test('https://www.google.com/search?q=x') && s.bing.command.link.redirects[0].params[0] === 'u' && s.yahoo.command.link.redirects[0].params.includes('dest') && s.toutiao.command.link.redirects[0].codec === 'url';
   };
   check('选择器-093: 主版/Lite/Selectors.js 按钮排除与重定向参数同步', all.every(ok));
+}
+// 修复留档: Yahoo/Startpage/Yandex分类按真实页面更新 含Yandex资讯跳转Dzen与Google资讯/搜狗摘要
+{
+  const mainSel = eval(`(${getSelectorsObjectText()})`);
+  const liteSrc = readRepoFile('Lite.user.js');
+  const liteStart = liteSrc.indexOf('const SELECTORS = {'); const liteOpen = liteSrc.indexOf('{', liteStart);
+  const liteSel = eval(`(${liteSrc.slice(liteOpen, extractObjectLiteral(liteSrc, liteOpen) + 1)})`);
+  const upstream = eval(`({${stripLeadingYamlFrontmatter(readRepoFile('Selectors.js'))}})`);
+  const ok = (s) => s.yahoo.pages.images.root.includes('.image-tile') && JSON.stringify(s.yahoo.pages.images.title).includes('.tile-title') && s.yahoo.pages.videos.root === '.video-tile' && JSON.stringify(s.yahoo.pages.videos.title).includes('.tile-title') && JSON.stringify(s.yahoo.pages.videos.snippet).includes('.tile-description') && s.yahoo.pages.news.root.includes('.s-item') && JSON.stringify(s.yahoo.pages.news.url).includes('bkgLink') && s.yahoo_japan.pages.videos.root.includes('.sw-CardBase') && JSON.stringify(s.yahoo_japan.pages.videos.title).includes('sw-Card__titleMain') && s.startpage.pages.images.root === '.image-container' && JSON.stringify(s.startpage.pages.images.url).includes('prefix') && JSON.stringify(s.startpage.pages.images.title).includes('.image-quick-details') && s.startpage.pages.news.root === 'article' && JSON.stringify(s.startpage.pages.news.url).includes('redirectURL') && JSON.stringify(s.startpage.pages.videos.title).includes('h3.title') && JSON.stringify(s.startpage.pages.videos.snippet).includes('.description') && s.yandex.pages.videos.root.includes('.VideoSnippetSerpFeature') && JSON.stringify(s.yandex.pages.videos.url).includes('.VideoHostExtended-Host') && JSON.stringify(s.yandex.pages.videos.title).includes('.VideoSnippet-Title') && s.yandex.pages.news.root === 'article' && s.yandex.includeRegex.test('https://dzen.ru/news/search?text=x') && JSON.stringify(s.google.snippet).includes('.n0jPhd') && JSON.stringify(s.sogou.snippet).includes('result__summary');
+  check('选择器-109: Yahoo/Startpage/Yandex分类与Google资讯/搜狗摘要选择器同步', [mainSel, liteSel, upstream].every(ok));
 }
 // 修复留档(Lite): 全局serh改serhl时orig-display读写点与blocked类名增删点须同步改名 漏改致解除屏蔽后display不恢复灰底残留
 {
