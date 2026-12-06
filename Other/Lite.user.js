@@ -3,7 +3,7 @@
 // @name:zh-CN   搜索引擎结果屏蔽器 Lite
 // @name:en      Search Engine Result Hider Lite
 // @namespace    https://github.com/Carteahere
-// @version      9.0.1
+// @version      9.0.2
 // @description        支持正则的搜索结果屏蔽工具。Lite版移除了WebDAV同步/规则订阅/引擎订阅等联网功能。
 // @description:zh-CN  支持正则的搜索结果屏蔽工具。Lite版移除了WebDAV同步/规则订阅/引擎订阅等联网功能。
 // @description:en     A search result blocking tool that supports regular expressions. The Lite version removes networking features including WebDAV Sync / Rule Subscription / Engine Subscription.
@@ -3345,7 +3345,7 @@
     if (defExclude && result.closest(bo && bo.exclude ? defExclude + ',' + bo.exclude : defExclude)) return;
     if (bo) {
       if (bo.scope && !result.closest(bo.scope)) return;
-      if (bo.require && (!bo.requireSelf || (result.matches && result.matches(bo.requireSelf))) && !result.querySelector(bo.require)) return;
+      if (bo.require && !(result.querySelector(bo.require) || (bo.requireSelf && result.matches && result.matches(bo.requireSelf)))) return;
     }
     if (result.querySelector('.serhl-quick-block')) return;
 
