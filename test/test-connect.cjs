@@ -357,6 +357,40 @@ const syncCfg = { url: 'https://dav.example.com/dav/', username: '', password: '
   assert('同步-011: 迟到响应不恢复已删除订阅且保留删除墓碑', result.cancelled === true && subs.length === 0 && tombstones[url] === 123);
 // 忽略该问题: 远端合法rules为空的订阅不清空旧规则，此为故意设计
 }
+{
+  const detect = new Function('isHtmlResponse', 'parseSelectorText', 'validateUserSelectors', 'parseRulesetContent', 'collectSubscriptionRules', `${extractFn(src, 'detectSubscriptionContent')}\nreturn detectSubscriptionContent;`)(
+    s => /^\s*</.test(s),
+    s => s === 'engine' ? { config: { a: {}, b: {} }, errors: [], name: 'E' } : (s === 'badengine' ? { config: { a: {} }, errors: ['bad'] } : { config: null, errors: ['e'] }),
+    () => [],
+    s => ({ lines: String(s).split('\n'), meta: { name: 'R' } }),
+    lines => lines.filter(l => l === 'rule1' || l === 'rule2')
+  );
+  const engine = detect('engine'); const rules = detect('rule1\nrule2');
+  assert('订阅-001: 引擎选择器优先识别且规则内容回退与HTML拒绝', detect('<html>') === null && engine && engine.kind === 'engine' && engine.count === 2 && engine.name === 'E' && rules && rules.kind === 'rules' && rules.count === 2 && rules.name === 'R' && detect('badengine') === null && detect('none') === null);
+}
+{
+  const makeRow = (kind, builtin, url) => {
+    const row = { dataset: { kind, builtin: builtin ? '1' : '', originalUrl: url }, indexText: '', infoText: '' };
+    row.querySelector = (sel) => sel === '.serh-subscription-url' ? { value: url } :
+      sel === '.serh-subscription-index' ? { set textContent(v) { row.indexText = v; }, get textContent() { return row.indexText; } } :
+        sel === '.serh-subscription-info' ? { set textContent(v) { row.infoText = v; }, get textContent() { return row.infoText; } } : null;
+    return row;
+  };
+  const rows = [makeRow('engine', true, 'https://builtin'), makeRow('rules', false, 'https://r1'), makeRow('rules', false, 'https://r2'), makeRow('engine', false, 'https://e1'), makeRow('engine', false, 'https://e2'), makeRow('rules', false, '')];
+  const subs = [
+    { kind: 'engine', url: 'https://builtin', builtin: true },
+    { kind: 'rules', url: 'https://r1' },
+    { kind: 'rules', url: 'https://r2', name: '规则名称' },
+    { kind: 'engine', url: 'https://e1' },
+    { kind: 'engine', url: 'https://e2', name: '引擎名称' }
+  ];
+  const tLabel = (k) => ({ builtinEngineSub: '内置引擎', subRulePrefix: '规则', subEnginePrefix: '引擎' })[k] || k;
+  const reindex = new Function('container', 'subscriptions', 't', 'isBuiltinEngineSub', 'formatSubInfo', `${extractFn(src, 'unifiedSubLabel')}\n${extractFn(src, 'reindexRows')}\nreturn reindexRows;`)(
+    { querySelectorAll: () => rows }, subs, tLabel, s => !!s && (!!s.builtin || s.url === 'https://builtin'), () => ''
+  );
+  reindex();
+  assert('订阅-002: 规则/引擎分别从1计数且内置引擎不占序号, 命名行保留名称并占序号', rows[0].indexText === '内置引擎' && rows[1].indexText === '规则1' && rows[2].indexText === '规则名称' && rows[3].indexText === '引擎1' && rows[4].indexText === '引擎名称' && rows[5].indexText === '规则3');
+}
 
 // ---- 同步-012: parseSyncHeader 头解析与损坏头剔除 ----
 {

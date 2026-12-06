@@ -512,6 +512,26 @@ api.setHost('www.google.com'); api.setHref('https://www.google.com/');
   ];
   for (const [i, [p, u, ok]] of mpCases.entries()) check(`选择器-048-${i + 1}: match pattern ${p} vs ${u}`, api.matchPatternsTest([p], u) === ok);
   check('选择器-049: 结构非法match pattern被校验拒绝且合法通过', api.validateUserSelectors({ mpbad2: { matches: ['*://a.*.b/*'], root: '.r' } }).length > 0 && api.validateUserSelectors({ mpbad3: { matches: ['example.com/*'], root: '.r' } }).length > 0 && api.validateUserSelectors({ mpok: { matches: ['*://a.example.com/*', '<all_urls>'], root: '.r' } }).length === 0);
+  // 修复留档: requireSelf 语义为容器自身命中时视同满足 require, 未命中时仍需容器内部命中, 此前合取项颠倒导致门控反向
+  const requireGateOk = (text) => {
+    const line = String(text).split('\n').find((l) => /if \(bo\.require && /.test(l) && /return;\s*$/.test(l));
+    if (!line) return false;
+    const gate = new Function('bo', 'result', line + '\nreturn false;');
+    const mkResult = (selfMatch, hasInside) => ({
+      matches: (sel) => selfMatch && sel === '.rs',
+      querySelector: (sel) => (hasInside && sel === '.rq' ? {} : null),
+    });
+    const skip = (bo, selfMatch, hasInside) => gate(bo, mkResult(selfMatch, hasInside)) === undefined;
+    const inject = (bo, selfMatch, hasInside) => gate(bo, mkResult(selfMatch, hasInside)) === false;
+    return skip({ require: '.rq' }, false, false)
+      && inject({ require: '.rq' }, false, true)
+      && inject({ require: '.rq', requireSelf: '.rs' }, true, false)
+      && inject({ require: '.rq', requireSelf: '.rs' }, true, true)
+      && skip({ require: '.rq', requireSelf: '.rs' }, false, false)
+      && inject({ require: '.rq', requireSelf: '.rs' }, false, true)
+      && inject({}, false, false);
+  };
+  check('选择器-111: button.require/requireSelf 门控方向正确, 容器自匹配视为满足且未自匹配仍需内部命中(主/Lite)', requireGateOk(src) && requireGateOk(readRepoFile('Lite.user.js')));
 })();
 
 
