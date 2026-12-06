@@ -45,7 +45,7 @@ After enabling `Sync Configuration` in the WebDAV panel, the following contents 
 
 - Script settings, highlight colors, language, etc., excluding the floating ball position/size and the rules themselves, are written to the `# ScriptConfig:` line at the beginning of the file.
 - Custom engine selectors are written to the `# Selectors:` line at the beginning of the file.
-- Rule subscription list and engine subscription list, only `URL` and enabled state are synced, the content fetched by subscriptions is not synced.
+- The subscription list only syncs `URL` and enabled state, the content fetched by subscriptions is not synced.
 
 #### 2.1.5 Automatic Backup
 
@@ -61,7 +61,7 @@ After enabling `Sync Configuration` in the WebDAV panel, the following contents 
 
 ### 3.1 Subscriptions
 
-After filling in the rule subscription address in `Subscriptions`, save and import, then the rules are appended after local rules for use.
+After filling in a rule or engine subscription address in `Subscriptions`, save and import, then the rules are appended after local rules for use.
 
 Rule priority: Local whitelist > Local blacklist > Subscription whitelist > Subscription blacklist.
 
@@ -77,8 +77,8 @@ Engine priority: Custom engine > Subscription engine > Built-in engine.
 
 #### 3.1.2 Engine Subscription
 
-- Updates once every 12h, has [Selectors.js](https://raw.githubusercontent.com/Carteahere/Search-Engine-Result-Hider/main/Other/Selectors.js) built in by default and automatically updates the search engine list, can be disabled individually.
-- File formats `js`/`json`, refer to [Custom Engine](Custom-Engine.en.md).
+- Updates the search engine list once every 12h, has `Built-in Engines` ([Selectors.js](https://raw.githubusercontent.com/Carteahere/Search-Engine-Result-Hider/main/Other/Selectors.js)) built in by default, and can be disabled individually.
+- Custom engine subscriptions share the subscription list with rule subscriptions, file formats `js`/`json`, refer to [Custom Engine](Custom-Engine.en.md).
 - Supports `YAML frontmatter`, automatically recognizes `name`/`title` and displays the corresponding engine subscription name.
 
 ### 4.1 Permissions

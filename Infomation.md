@@ -45,7 +45,7 @@ WebDAV 面板内开启 `同步配置` 后，除规则外还会同步以下内容
 
 - 脚本设置、高亮颜色、语言等，不包括悬浮球位置/大小和规则本身，会写入文件头的 `# ScriptConfig:` 行
 - 自定义引擎选择器，会写入文件头的 `# Selectors:` 行
-- 规则订阅列表和引擎订阅列表，只同步 `URL` 和启用状态，不同步订阅拉取到的内容
+- 订阅列表只同步 `URL` 和启用状态，不同步订阅拉取到的内容
 
 #### 2.1.5 自动备份
 
@@ -61,7 +61,7 @@ WebDAV 面板内开启 `同步配置` 后，除规则外还会同步以下内容
 
 ### 3.1 订阅
 
-在 `订阅` 中填写规则订阅地址后保存导入，规则会追加到本地规则之后使用
+在 `订阅` 中填写规则或引擎订阅地址后保存导入，规则会追加到本地规则之后使用
 
 规则优先级：本地白名单 > 本地黑名单 > 订阅白名单 > 订阅黑名单
 
@@ -77,8 +77,8 @@ WebDAV 面板内开启 `同步配置` 后，除规则外还会同步以下内容
 
 #### 3.1.2 引擎订阅
 
-- 每 12h 更新一次，默认内置 [Selectors.js](https://raw.githubusercontent.com/Carteahere/Search-Engine-Result-Hider/main/Other/Selectors.js) 并自动更新搜索引擎列表，可单独停用
-- 文件格式 `js`/`json`，参考 [自定义引擎](Custom-Engine.md)
+- 订阅列表每 12h 自动更新，默认内置 `内置引擎` （[Selectors.js](https://raw.githubusercontent.com/Carteahere/Search-Engine-Result-Hider/main/Other/Selectors.js)），可单独停用
+- 自定义引擎订阅与规则订阅共用订阅面板，文件格式 `js`/`json`，参考 [自定义引擎](Custom-Engine.md)
 - 支持 `YAML frontmatter`，自动识别  `name`/`title` 并显示对应引擎订阅名称
 
 ### 4.1 权限

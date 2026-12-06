@@ -12,18 +12,18 @@ Bing, Google, Google Scholar, DuckDuckGo(&lite), Yandex, Brave, Ecosia, Startpag
 
 **Install:**  
 Open and install using a browser that supports Tampermonkey / Greasemonkey scripts.  
-Release Version [Github-AutoUpdate](https://raw.githubusercontent.com/Carteahere/Search-Engine-Result-Hider/main/Search-Engine-Result-Hider_autoupdate.user.js) | [GreasyFork](https://greasyfork.org/en/scripts/552394) | [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/8237).  
-Lite Version [Lite](https://raw.githubusercontent.com/Carteahere/Search-Engine-Result-Hider/main/Other/Lite.user.js) (Removing WebDAV sync / rule subscription / engine subscription, etc., no networking function).
+Release Version [Github-AutoUpdate](https://raw.githubusercontent.com/Carteahere/Search-Engine-Result-Hider/main/Search-Engine-Result-Hider_autoupdate.user.js) | [GreasyFork](https://greasyfork.org/en/scripts/552394) | [ScriptCat](https://scriptcat.org/zh-CN/script-show-page/8237)  
+Lite Version [Lite](https://raw.githubusercontent.com/Carteahere/Search-Engine-Result-Hider/main/Other/Lite.user.js) (Removing WebDAV sync / rule subscription / engine subscription, etc., no networking function)
 
 ### Current Features:
 
-- Basic/advanced syntax matching results.
-- Matched rule statistics and debug output.
-- Import/export rules.
-- Rule syntax self-check.
-- One-click blocking.
-- WebDAV sync.
-- Rule subscription.
+- Basic/advanced syntax matching results
+- Matched rule statistics and debug output
+- Import/export rules
+- Rule syntax self-check
+- One-click blocking
+- WebDAV sync
+- Rule subscription
 - Script manager menu  
   ┣ Open panel  
   ┣ Custom engine  

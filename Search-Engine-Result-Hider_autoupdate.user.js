@@ -3,7 +3,7 @@
 // @name:zh-CN   搜索引擎结果屏蔽器
 // @name:en      Search Engine Result Hider
 // @namespace    https://github.com/Carteahere
-// @version      9.0.1
+// @version      9.0.2
 // @description        支持正则的搜索结果屏蔽工具。
 // @description:zh-CN  支持正则的搜索结果屏蔽工具。
 // @description:en     A search result blocking tool that supports regular expressions.
@@ -1062,7 +1062,7 @@
       condExprError: '@if 表达式语法错误: {part}',
       invalidUrlWildcard: 'URL 通配符格式无效: {rule}', elementRuleUnsupported: '不支持元素规则',
       menuCustomSelectors: '自定义引擎', selPanelTitle: '引擎选择器',
-      engineSubTitle: '引擎订阅', builtinEngineSub: '内置引擎',
+      builtinEngineSub: '内置引擎', subRulePrefix: '规则', subEnginePrefix: '引擎',
       selHint: '如果不知道有什么用，请勿修改。',
       selJsonError: '解析失败，请检查格式',
       selReservedKey: '保留键不可使用: {key}',
@@ -1134,7 +1134,7 @@
       condExprError: 'Syntax error in @if expression: {part}',
       invalidUrlWildcard: 'Invalid URL wildcard format: {rule}', elementRuleUnsupported: 'Element rules are not supported',
       menuCustomSelectors: 'Custom Engine', selPanelTitle: 'Engine Selectors',
-      engineSubTitle: 'Engine Subscriptions', builtinEngineSub: 'Built-in Engines',
+      builtinEngineSub: 'Built-in Engines', subRulePrefix: 'Rule', subEnginePrefix: 'Engine',
       selHint: 'If you don\'t know what it is for, do not modify it.',
       selJsonError: 'Failed to parse, check the format',
       selReservedKey: 'Reserved key not allowed: {key}',
@@ -1196,7 +1196,6 @@
 
     const panel = document.getElementById('serh-webdav-panel') ||
       document.getElementById('serh-subscription-panel') ||
-      document.getElementById('serh-engine-sub-panel') ||
       document.getElementById('serh-hlcolor-panel') ||
       document.getElementById('serh-selector-panel') ||
       document.getElementById('serh-settings-panel') ||
@@ -1748,8 +1747,6 @@
         pressStartedInside = false; return;
       }
       if (currentConfig.bubbleAction !== 'toggleHidden' && e.target && e.target.closest && e.target.closest('#serh-status')) return;
-      const otherPanel = e.target && e.target.closest && e.target.closest('.serh-window');
-      if (panel.id === 'serh-selector-panel' && otherPanel && otherPanel.id === 'serh-engine-sub-panel') return;
       if (!panel.contains(e.target)) closePanel();
     };
     const closePanel = () => {
@@ -3522,7 +3519,7 @@
     if (defExclude && result.closest(bo && bo.exclude ? defExclude + ',' + bo.exclude : defExclude)) return;
     if (bo) {
       if (bo.scope && !result.closest(bo.scope)) return;
-      if (bo.require && (!bo.requireSelf || (result.matches && result.matches(bo.requireSelf))) && !result.querySelector(bo.require)) return;
+      if (bo.require && !(result.querySelector(bo.require) || (bo.requireSelf && result.matches && result.matches(bo.requireSelf)))) return;
     }
     if (result.querySelector('.serh-quick-block')) return;
 
@@ -4150,9 +4147,9 @@
         .serh-bracket-pair { background: var(--serh-bracket-bg); box-shadow: 0 0 0 1px var(--serh-bracket-ring); }
         .serh-bracket-enclosing { background: var(--serh-bracket-enclosing); }
         :is(#serh-rules, #serh-sel-rules)::-webkit-scrollbar { width: 6px; height: 0px; }
-        :is(#serh-rules, #serh-sel-rules, #serh-stats-content, #serh-subscription-rows-container, #serh-engine-sub-rows)::-webkit-scrollbar-track { background: var(--serh-scroll-track); border-radius: 3px; }
-        :is(#serh-rules, #serh-sel-rules, #serh-stats-content, #serh-subscription-rows-container, #serh-engine-sub-rows)::-webkit-scrollbar-thumb { background: var(--serh-scroll-thumb); border-radius: 3px; }
-        :is(#serh-rules, #serh-sel-rules, #serh-stats-content, #serh-subscription-rows-container, #serh-engine-sub-rows)::-webkit-scrollbar-thumb:hover { background: var(--serh-scroll-thumb-hover); }
+        :is(#serh-rules, #serh-sel-rules, #serh-stats-content, #serh-subscription-rows-container)::-webkit-scrollbar-track { background: var(--serh-scroll-track); border-radius: 3px; }
+        :is(#serh-rules, #serh-sel-rules, #serh-stats-content, #serh-subscription-rows-container)::-webkit-scrollbar-thumb { background: var(--serh-scroll-thumb); border-radius: 3px; }
+        :is(#serh-rules, #serh-sel-rules, #serh-stats-content, #serh-subscription-rows-container)::-webkit-scrollbar-thumb:hover { background: var(--serh-scroll-thumb-hover); }
         #serh-stats-panel { position: absolute; top: 10px; left: 15px; right: 15px; bottom: 50px; background: var(--serh-stats-bg); border: 1px solid var(--serh-border); border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); z-index: 10; display: none; flex-direction: column; overflow: hidden; box-sizing: border-box; }
         #serh-stats-content { padding: 12px; overflow-y: auto; flex: 1; scrollbar-width: thin; }
         .serh-stats-title { color: var(--serh-fg); }
@@ -4182,21 +4179,21 @@
         .serh-scroll-btn:hover { opacity: 1; transform: scale(1.2); }
         .serh-quick-block:hover { transform: scale(1.1); opacity: 1; }
         :is(header, [role="navigation"], [role="tablist"], [role="search"]) .serh-quick-block { display: none !important; }
-        :is(#serh-webdav-panel, #serh-subscription-panel, #serh-engine-sub-panel) { height: 332px; overflow: visible; }
-        :is(#serh-webdav-panel, #serh-subscription-panel, #serh-engine-sub-panel, #serh-selector-panel) #serh-toast-container { max-width: none; width: auto; left: 0; right: 0; }
+        :is(#serh-webdav-panel, #serh-subscription-panel) { height: 332px; overflow: visible; }
+        :is(#serh-webdav-panel, #serh-subscription-panel, #serh-selector-panel) #serh-toast-container { max-width: none; width: auto; left: 0; right: 0; }
         body.serh-dark-on #serh-panel .serh-compact-row span { color: #f3f4f6 !important; }
         body.serh-dark-on #serh-rules::placeholder { color: #6b7280 !important; }
         body.serh-dark-on #serh-stats-content { color: #f3f4f6 !important; }
         body.serh-dark-on #serh-panel .serh-compact-row button.serh-button { height: auto !important; min-height: 0 !important; width: auto !important; min-width: 0 !important; flex: 0 0 auto !important; line-height: normal !important; padding: 3px 8px !important; font-size: 11px !important; margin: 0 !important; }
-        :is(#serh-webdav-panel, #serh-subscription-panel, #serh-engine-sub-panel, #serh-hlcolor-panel, #serh-selector-panel) h3 { margin: 0 0 8px 0 !important; font-size: 14px !important; color: inherit !important; font-weight: 600 !important; padding: 0 !important; border: none !important; background: transparent !important; letter-spacing: normal !important; }
+        :is(#serh-webdav-panel, #serh-subscription-panel, #serh-hlcolor-panel, #serh-selector-panel) h3 { margin: 0 0 8px 0 !important; font-size: 14px !important; color: inherit !important; font-weight: 600 !important; padding: 0 !important; border: none !important; background: transparent !important; letter-spacing: normal !important; }
         #serh-hlcolor-panel h3 { margin: 0 0 1px 0 !important; line-height: 1.2 !important; }
         #serh-selector-panel h3 { margin: 0 !important; line-height: 1.2 !important; }
         #serh-webdav-panel .serh-webdav-row { margin-bottom: 8px !important; padding: 0 !important; border: none !important; background: transparent !important; display: block !important; }
-        :is(#serh-webdav-panel, #serh-subscription-panel, #serh-engine-sub-panel) label { display: block !important; margin: 0 0 4px 0 !important; color: var(--serh-label) !important; font-size: 12px !important; font-weight: normal !important; line-height: 1.2 !important; }
-        :is(#serh-webdav-panel, #serh-subscription-panel, #serh-engine-sub-panel) input[type="text"], :is(#serh-webdav-panel, #serh-subscription-panel, #serh-engine-sub-panel) input[type="password"] { width: 100% !important; padding: 6px 8px !important; margin: 0 !important; border: 1px solid var(--serh-input-border) !important; border-radius: 4px !important; font-size: 13px !important; background: var(--serh-input-bg) !important; color: var(--serh-fg) !important; height: 30px !important; line-height: normal !important; box-shadow: none !important; outline: none !important; display: block !important; }
-        :is(#serh-webdav-panel, #serh-subscription-panel, #serh-engine-sub-panel) input:focus { border-color: var(--serh-focus) !important; }
+        :is(#serh-webdav-panel, #serh-subscription-panel) label { display: block !important; margin: 0 0 4px 0 !important; color: var(--serh-label) !important; font-size: 12px !important; font-weight: normal !important; line-height: 1.2 !important; }
+        :is(#serh-webdav-panel, #serh-subscription-panel) input[type="text"], :is(#serh-webdav-panel, #serh-subscription-panel) input[type="password"] { width: 100% !important; padding: 6px 8px !important; margin: 0 !important; border: 1px solid var(--serh-input-border) !important; border-radius: 4px !important; font-size: 13px !important; background: var(--serh-input-bg) !important; color: var(--serh-fg) !important; height: 30px !important; line-height: normal !important; box-shadow: none !important; outline: none !important; display: block !important; }
+        :is(#serh-webdav-panel, #serh-subscription-panel) input:focus { border-color: var(--serh-focus) !important; }
         #serh-webdav-panel .serh-webdav-btn-group { display: flex !important; gap: 8px !important; justify-content: flex-end !important; margin-top: 12px !important; }
-        :is(#serh-webdav-panel, #serh-subscription-panel, #serh-engine-sub-panel, #serh-hlcolor-panel) .serh-button, :is(#serh-panel, #serh-selector-panel) .serh-action-button { height: 30px !important; min-height: 30px !important; max-height: 30px !important; padding: 0 12px !important; font-size: 13px !important; font-weight: 500 !important; box-sizing: border-box !important; margin: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; text-align: center !important; line-height: 1 !important; border: none !important; border-radius: 4px !important; appearance: none !important; -webkit-appearance: none !important; box-shadow: none !important; background-image: none !important; }
+        :is(#serh-webdav-panel, #serh-subscription-panel, #serh-hlcolor-panel) .serh-button, :is(#serh-panel, #serh-selector-panel) .serh-action-button { height: 30px !important; min-height: 30px !important; max-height: 30px !important; padding: 0 12px !important; font-size: 13px !important; font-weight: 500 !important; box-sizing: border-box !important; margin: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; text-align: center !important; line-height: 1 !important; border: none !important; border-radius: 4px !important; appearance: none !important; -webkit-appearance: none !important; box-shadow: none !important; background-image: none !important; }
         #serh-webdav-panel .serh-button { flex: 1 !important; }
         body.serh-dark-on #serh-settings-panel label { color: #9ca3af !important; }
         body.serh-dark-on #serh-settings-panel select { background: #374151 !important; border-color: #4b5563 !important; color: #f3f4f6 !important; }
@@ -4206,8 +4203,8 @@
         .serh-window:not(.serh-panel-fade) { transition: opacity 0.1s ease; }
         .serh-subscription-panel-header { flex-shrink: 0; }
         .serh-subscription-panel-header h3 { margin: 0 !important; }
-        :is(#serh-subscription-rows-container, #serh-engine-sub-rows) { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding-right: 2px; }
-        :is(#serh-subscription-rows-container, #serh-engine-sub-rows)::-webkit-scrollbar { width: 6px; }
+        #serh-subscription-rows-container { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; padding-right: 2px; }
+        #serh-subscription-rows-container::-webkit-scrollbar { width: 6px; }
         .serh-subscription-row { display: flex; flex-direction: column; margin-bottom: 0; }
         .serh-subscription-meta-row { display: flex; align-items: center; margin: 2px 0 2px 0; min-height: 14px; }
         .serh-subscription-index { font-size: 12px; color: var(--serh-label); flex-shrink: 0; line-height: 1.2; }
@@ -4218,7 +4215,7 @@
         .serh-subscription-row.serh-subscription-row-invalid input.serh-subscription-url { border-color: #e53935 !important; box-shadow: 0 0 0 1px rgba(229, 57, 53, 0.25) !important; }
         .serh-subscription-delete-btn { background: none; border: none; font-size: 16px; cursor: pointer; color: #c53030; padding: 0; width: 18px; line-height: 1; text-align: center; flex-shrink: 0; opacity: 0.7; transition: opacity 0.2s; }
         .serh-subscription-delete-btn:hover { opacity: 1; }
-        .serh-subscription-delete-btn:disabled { color: #a0aec0; cursor: not-allowed; opacity: 0.5; }
+        .serh-subscription-delete-btn:disabled { color: #a0aec0; cursor: not-allowed; opacity: 0.5; filter: grayscale(1); }
         .serh-subscription-input-row input.serh-subscription-url[readonly] { color: var(--serh-faint) !important; background: var(--serh-readonly-bg) !important; }
         .serh-subscription-status-message { font-size: 11px; color: #4a5568; margin-left: 8px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .serh-subscription-status-message.success { color: #276749; }
@@ -5032,7 +5029,7 @@
       });
     }
 
-    const closeZoneSelector = '#serh-status, #serh-webdav-panel, #serh-subscription-panel, #serh-engine-sub-panel, #serh-hlcolor-panel, #serh-selector-panel, #serh-block-confirm-dialog, #serh-export-menu, #serh-settings-panel, .serh-quick-block';
+    const closeZoneSelector = '#serh-status, #serh-webdav-panel, #serh-subscription-panel, #serh-hlcolor-panel, #serh-selector-panel, #serh-block-confirm-dialog, #serh-export-menu, #serh-settings-panel, .serh-quick-block';
     const isPanelZone = (target) => panel.contains(target) || !!(target.closest && target.closest(closeZoneSelector)); let pressStartedInside = false;
     const pressHandler = (e) => {
       if (e.isTrusted === false) return; pressStartedInside = isPanelZone(e.target);
@@ -6082,7 +6079,6 @@
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
                 <h3 style="margin:0;font-size:14px;line-height:1.2;font-weight:600;">${t('selPanelTitle')}</h3>
                 <div style="display:flex;align-items:center;gap:6px;">
-                    <button id="serh-selector-subscribe" class="serh-button serh-button-secondary">${t('sub')}</button>
                     <button id="serh-selector-import" class="serh-button serh-button-secondary">${t('import')}</button>
                     <button id="serh-selector-export" class="serh-button serh-button-success">${t('export')}</button>
                 </div>
@@ -6115,10 +6111,6 @@
 
     const showError = (messages) => {
       if (!messages || !messages.length) return; showToast(messages.join('\n'), 'error', 5000);
-    };
-
-    document.getElementById('serh-selector-subscribe').onclick = (e) => {
-      e.stopPropagation(); showEngineSubscriptionPanel();
     };
 
     document.getElementById('serh-selector-import').onclick = () => {
@@ -7098,6 +7090,74 @@ function collectSubscriptionRules(lines) {
   return validRules;
 }
 
+function detectSubscriptionContent(content) {
+  if (isHtmlResponse(content)) return null;
+  try {
+    const parsed = parseSelectorText(content);
+    if (parsed && parsed.config && !(parsed.errors && parsed.errors.length)) {
+      const errors = validateUserSelectors(parsed.config); const count = Object.keys(parsed.config).length;
+      if (!errors.length && count > 0) return { kind: 'engine', config: parsed.config, name: parsed.name, count };
+    }
+  } catch (_) {}
+  try {
+    const { lines: contentLines, meta } = parseRulesetContent(content);
+    const validRules = collectSubscriptionRules(contentLines.map(line => line.trim()));
+    if (validRules.length) return { kind: 'rules', rules: validRules, name: meta.name, count: validRules.length };
+  } catch (_) {}
+  return null;
+}
+
+function applyDetectedSubscription(url, detected, showAlerts = true) {
+  const builtin = url === BUILTIN_ENGINE_SUB_URL;
+  if (builtin && detected.kind !== 'engine') throw new Error(t('subImportFailed'));
+  if (detected.kind === 'engine') {
+    const rules = getSubscriptions(); const oldRule = rules.find(s => s.url === url);
+    if (oldRule) saveSubscriptions(rules.filter(s => s.url !== url));
+    const existingList = getEngineSubscriptions();
+    const existing = existingList.find(s => s.url === url) || (builtin ? existingList.find(isBuiltinEngineSub) : null);
+    const next = {
+      ...(existing || {}), url,
+      name: builtin ? t('builtinEngineSub') : (detected.name || (existing && existing.name) || (oldRule && oldRule.name) || ''),
+      enabled: existing ? existing.enabled !== false : true,
+      builtin: builtin || (existing && existing.builtin) || undefined,
+      lastUpdate: Date.now(), lastAttempt: Date.now(),
+      selectors: selectorStoreValue(detected.config)
+    };
+    const list = existingList.filter(s => s.url !== url && !(builtin && isBuiltinEngineSub(s)));
+    if (builtin) list.unshift(next);
+    else { const at = list.findIndex(isBuiltinEngineSub); list.splice(at >= 0 ? at + 1 : 0, 0, next); }
+    saveEngineSubscriptions(list); refreshEngineSite();
+    markLocalModifiedTime(SETTINGS_LAST_MODIFIED_KEY); triggerWebDAVSyncDelayed(5000);
+    if (showAlerts) showToast(t('subscriptionSuccess', { count: detected.count }), 'success');
+    return { success: true, kind: 'engine', count: detected.count, builtin };
+  }
+  const engineList = getEngineSubscriptions();
+  const removedEngine = engineList.some(s => s.url === url && !isBuiltinEngineSub(s));
+  if (removedEngine) saveEngineSubscriptions(engineList.filter(s => s.url !== url));
+  const subs = getSubscriptions(); const existing = subs.find(s => s.url === url);
+  const subData = {
+    url,
+    addedAt: existing ? (existing.addedAt || 0) : Date.now(),
+    enabled: existing ? existing.enabled !== false : true,
+    lastUpdate: Date.now(),
+    rules: detected.rules
+  };
+  if (detected.name) subData.name = detected.name; else if (existing && existing.name) subData.name = existing.name;
+  const existingIndex = subs.findIndex(s => s.url === url);
+  if (existingIndex >= 0) subs[existingIndex] = subData; else subs.push(subData);
+  saveSubscriptions(subs); if (removedEngine) refreshEngineSite();
+  markLocalModifiedTime(SETTINGS_LAST_MODIFIED_KEY); triggerWebDAVSyncDelayed(5000);
+  if (showAlerts) showToast(t('subscriptionSuccess', { count: detected.count }), 'success');
+  return { success: true, kind: 'rules', count: detected.count, builtin: false };
+}
+
+async function performUnifiedSubscriptionForUrl(url, showAlerts = true) {
+  const resp = await gmRequest('GET', url); const content = resp.responseText;
+  const detected = detectSubscriptionContent(content);
+  if (!detected) throw new Error(t('subImportFailed'));
+  return applyDetectedSubscription(url, detected, showAlerts);
+}
+
 async function performSubscriptionForUrl(url, showAlerts = true) {
   if (!getSubscriptions().some(s => s.url === url)) {
     return { success: false, cancelled: true, count: 0 };
@@ -7108,6 +7168,12 @@ async function performSubscriptionForUrl(url, showAlerts = true) {
   const subs = getSubscriptions(); const existing = subs.find(s => s.url === url);
   if (!existing) {
     return { success: false, cancelled: true, count: 0 };
+  }
+  if (typeof detectSubscriptionContent === 'function') {
+    try {
+      const detected = detectSubscriptionContent(content);
+      if (detected && detected.kind === 'engine') return applyDetectedSubscription(url, detected, showAlerts);
+    } catch (_) {}
   }
 
   if (isHtmlResponse(content) || validRules.length === 0) {
@@ -7133,6 +7199,12 @@ async function performSubscriptionForUrl(url, showAlerts = true) {
     if (!existing) return { success: false, cancelled: true, count: 0 };
     const resp = await gmRequest('GET', url); const content = resp.responseText;
     if (isHtmlResponse(content)) throw new Error(t('subImportFailed'));
+    if (typeof detectSubscriptionContent === 'function') {
+      try {
+        const detected = detectSubscriptionContent(content);
+        if (detected && detected.kind === 'rules' && !isBuiltinEngineSub(existing)) return applyDetectedSubscription(url, detected, showAlerts);
+      } catch (_) {}
+    }
     const parsed = parseSelectorText(content);
     if (!parsed.config || parsed.errors.length) throw new Error((parsed.errors && parsed.errors[0]) || t('subImportFailed'));
     const errors = validateUserSelectors(parsed.config); if (errors.length) throw new Error(errors[0]);
@@ -7146,88 +7218,97 @@ async function performSubscriptionForUrl(url, showAlerts = true) {
     return { success: true, count };
   }
 
-  const SUBSCRIPTION_PANEL_SPECS = {
-    rules: {
-      panelId: 'serh-subscription-panel', rowsId: 'serh-subscription-rows-container',
-      titleKey: 'panelTitle', importKey: 'save', urlPlaceholder: 'https://example.com/rules.txt',
-      autoUpdateKey: 'subscriptionAutoUpdate',
-      get: getSubscriptions, save: saveSubscriptions, signature: subscriptionsSignature,
-      countOf: sub => (sub && Array.isArray(sub.rules) ? sub.rules.length : 0),
-      rowLabel: (sub, index) => ((sub && sub.name) || `${t('sub')}${index + 1}`),
-      importOne: performSubscriptionForUrl,
-      afterChange: () => { markLocalModifiedTime(SETTINGS_LAST_MODIFIED_KEY); forceReprocessAll(); triggerWebDAVSyncDelayed(5000); }
-    },
-    engine: {
-      panelId: 'serh-engine-sub-panel', rowsId: 'serh-engine-sub-rows',
-      titleKey: 'engineSubTitle', importKey: 'import', urlPlaceholder: 'https://example.com/selectors.js',
-      autoUpdateKey: 'engineSubAutoUpdate',
-      get: getEngineSubscriptions, save: saveEngineSubscriptions,
-      signature: list => JSON.stringify(list.map(s => [s.url, s.enabled !== false, s.name || ''])),
-      countOf: sub => (sub && sub.selectors && typeof sub.selectors === 'object' ? Object.keys(sub.selectors).length : 0),
-      rowLabel: (sub, index) => (sub && sub.builtin ? t('builtinEngineSub') : ((sub && sub.name) || `${t('sub')}${index + 1}`)),
-      importOne: performEngineSubscriptionForUrl,
-      afterChange: () => { markLocalModifiedTime(SETTINGS_LAST_MODIFIED_KEY); refreshEngineSite(); forceReprocessAll(); triggerWebDAVSyncDelayed(5000); }
-    }
-  };
+  function getUnifiedSubscriptions() {
+    const engine = getEngineSubscriptions().map(s => ({ ...s, kind: 'engine', builtin: isBuiltinEngineSub(s) }));
+    const rules = getSubscriptions().map(s => ({ ...s, kind: 'rules' }));
+    return [...engine.filter(s => s.builtin), ...engine.filter(s => !s.builtin), ...rules];
+  }
 
-  function showSubscriptionPanel(kind = 'rules') {
-    const isEngine = kind === 'engine';
-    const spec = isEngine ? SUBSCRIPTION_PANEL_SPECS.engine : SUBSCRIPTION_PANEL_SPECS.rules;
-    const pid = isEngine ? 'serh-engine-sub' : 'serh-subscription';
+  function unifiedSubCount(sub) {
+    if (sub && sub.kind === 'engine') return sub.selectors && typeof sub.selectors === 'object' ? Object.keys(sub.selectors).length : 0;
+    return sub && Array.isArray(sub.rules) ? sub.rules.length : 0;
+  }
+
+  function unifiedSubLabel(sub, kind, index) {
+    return (sub && sub.name) || `${kind === 'engine' ? t('subEnginePrefix') : t('subRulePrefix')}${index}`;
+  }
+
+  function unifiedSubSignature(list) {
+    return JSON.stringify((Array.isArray(list) ? list : []).filter(s => s && s.url).map(s => [s.kind || '', s.url, s.name || '', s.enabled !== false]).sort((a, b) => a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
+  }
+
+  function saveUnifiedSubscriptions(list) {
+    const rows = Array.isArray(list) ? list.filter(s => s && s.url) : [];
+    const engineRows = rows.filter(s => s.kind === 'engine');
+    const builtin = engineRows.find(isBuiltinEngineSub) || { url: BUILTIN_ENGINE_SUB_URL, enabled: true, lastUpdate: 0, lastAttempt: 0, selectors: null };
+    saveEngineSubscriptions([{ ...builtin, builtin: true, name: t('builtinEngineSub') }, ...engineRows.filter(s => !isBuiltinEngineSub(s))].map(({ kind, ...s }) => s));
+    saveSubscriptions(rows.filter(s => s.kind === 'rules').map(({ kind, ...s }) => s));
+  }
+
+  function showSubscriptionPanel() {
     hideStatsPanel();
     let cancelDiscardsEdits = false;
-    const opened = openPanel(spec.panelId, { padding: '20px', beforeClose: () => { if (!cancelDiscardsEdits) persistCurrent(); } });
+    const opened = openPanel('serh-subscription-panel', { padding: '20px', beforeClose: () => { if (!cancelDiscardsEdits) persistCurrent(); } });
     if (!opened) return;
     const { panel, closePanel } = opened;
-    let subscriptions = spec.get(); const deletedUrls = new Set();
+    let subscriptions = getUnifiedSubscriptions(); const deletedKeys = new Set();
 
     function createRow(sub = {}) {
-      const url = typeof sub === 'string' ? sub : (sub.url || ''); const enabled = typeof sub === 'object' && sub.enabled !== undefined ? sub.enabled : true;
-      const builtin = isEngine && sub.builtin === true; const row = document.createElement('div');
+      const url = typeof sub === 'string' ? sub : (sub.url || ''); const kind = sub && sub.kind === 'engine' ? 'engine' : 'rules';
+      const enabled = typeof sub === 'object' && sub.enabled !== undefined ? sub.enabled : true;
+      const builtin = kind === 'engine' && isBuiltinEngineSub(sub); const row = document.createElement('div');
       row.className = 'serh-subscription-row';
-      row.dataset.builtin = builtin ? '1' : ''; row.dataset.originalUrl = url; row.dataset.originalEnabled = String(enabled !== false);
-      row.innerHTML = `<div class="serh-subscription-meta-row"><span class="serh-subscription-index"></span><div class="serh-subscription-status-message"></div><span class="serh-subscription-info"></span></div><div class="serh-subscription-input-row"><label class="serh-switch serh-subscription-toggle-switch" style="margin:0 2px 0 0;">${switchInput('', enabled, 'class="serh-subscription-enable-toggle"')}</label><input type="text" class="serh-subscription-url" placeholder="${spec.urlPlaceholder}" ${builtin ? 'readonly' : ''}><button class="serh-subscription-delete-btn" ${builtin ? 'disabled' : ''}>❌</button></div>`;
+      row.dataset.kind = kind; row.dataset.builtin = builtin ? '1' : ''; row.dataset.originalUrl = url; row.dataset.originalKind = kind; row.dataset.originalEnabled = String(enabled !== false);
+      row.innerHTML = `<div class="serh-subscription-meta-row"><span class="serh-subscription-index"></span><div class="serh-subscription-status-message"></div><span class="serh-subscription-info"></span></div><div class="serh-subscription-input-row"><label class="serh-switch serh-subscription-toggle-switch" style="margin:0 2px 0 0;">${switchInput('', enabled, 'class="serh-subscription-enable-toggle"')}</label><input type="text" class="serh-subscription-url" placeholder="${kind === 'engine' ? 'https://example.com/selectors.js' : 'https://example.com/rules.txt'}" ${builtin ? 'readonly' : ''}><button class="serh-subscription-delete-btn" ${builtin ? 'disabled' : ''}>❌</button></div>`;
       row.querySelector('.serh-subscription-url').value = url;
       return row;
     }
 
     panel.innerHTML = `
             <div class="serh-subscription-panel-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0;">
-                <h3 style="margin:0;font-size:16px;color:#2d3748;line-height:1;">${t(spec.titleKey)}</h3>
+                <h3 style="margin:0;font-size:16px;color:#2d3748;line-height:1;">${t('panelTitle')}</h3>
                 <label style="display:flex !important;align-items:center;font-size:12px;color:#4a5568;cursor:pointer;margin:0;white-space:nowrap;line-height:1;">
-                    ${switchControl(`${pid}-auto-update`, currentConfig[spec.autoUpdateKey])}
+                    ${switchControl('serh-subscription-auto-update', currentConfig.subscriptionAutoUpdate !== false)}
                     <span style="line-height:1;">${t('autoUpdate')}</span>
                 </label>
             </div>
-            <div id="${spec.rowsId}"></div>
+            <div id="serh-subscription-rows-container"></div>
             <div class="serh-subscription-btn-group">
-                <button id="${pid}-import" class="serh-button serh-button-primary">${t(spec.importKey)}</button>
-                <button id="${pid}-add" class="serh-button serh-button-success">+</button>
-                <button id="${pid}-cancel" class="serh-button serh-button-secondary">${t('cancel')}</button>
+                <button id="serh-subscription-import" class="serh-button serh-button-primary">${t('save')}</button>
+                <button id="serh-subscription-add" class="serh-button serh-button-success">+</button>
+                <button id="serh-subscription-cancel" class="serh-button serh-button-secondary">${t('cancel')}</button>
             </div>
         `;
 
-    const container = document.getElementById(spec.rowsId);
+    const container = document.getElementById('serh-subscription-rows-container');
     subscriptions.forEach(sub => container.appendChild(createRow(sub)));
 
-    const autoUpdateSwitch = document.getElementById(`${pid}-auto-update`);
+    const autoUpdateSwitch = document.getElementById('serh-subscription-auto-update');
     if (autoUpdateSwitch) {
       autoUpdateSwitch.addEventListener('change', function() {
-        setConfigField(spec.autoUpdateKey, this.checked);
+        const checked = this.checked;
+        setConfigField('subscriptionAutoUpdate', checked, () => { currentConfig.engineSubAutoUpdate = checked; persistConfig(true); });
       });
     }
+
+    function afterChange() { markLocalModifiedTime(SETTINGS_LAST_MODIFIED_KEY); refreshEngineSite(); forceReprocessAll(); triggerWebDAVSyncDelayed(5000); }
 
     function formatSubInfo(sub) {
       if (!sub || !sub.lastUpdate) return '';
       const d = new Date(sub.lastUpdate);
       const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      return `${dateStr} - ${spec.countOf(sub)}`;
+      return `${dateStr} - ${unifiedSubCount(sub)}`;
     }
 
     function reindexRows() {
-      container.querySelectorAll('.serh-subscription-row').forEach((row, index) => {
-        const sub = subscriptions.find(s => s.url === row.dataset.originalUrl);
-        row.querySelector('.serh-subscription-index').textContent = spec.rowLabel(sub, index);
+      let ruleIndex = 0, engineIndex = 0;
+      container.querySelectorAll('.serh-subscription-row').forEach(row => {
+        const input = row.querySelector('.serh-subscription-url'); const url = (input ? input.value : row.dataset.originalUrl || '').trim();
+        const kind = row.dataset.kind === 'engine' ? 'engine' : 'rules';
+        const sub = subscriptions.find(s => s.url === url && s.kind === kind) || (row.dataset.builtin === '1' ? subscriptions.find(s => s.kind === 'engine' && isBuiltinEngineSub(s)) : null);
+        const builtin = row.dataset.builtin === '1' || (kind === 'engine' && isBuiltinEngineSub(sub));
+        const label = builtin ? t('builtinEngineSub') : (kind === 'engine' ? unifiedSubLabel(sub, kind, ++engineIndex) : unifiedSubLabel(sub, kind, ++ruleIndex));
+        row.querySelector('.serh-subscription-index').textContent = label;
         row.querySelector('.serh-subscription-info').textContent = formatSubInfo(sub);
       });
     }
@@ -7269,49 +7350,64 @@ async function performSubscriptionForUrl(url, showAlerts = true) {
       return { newSubs, hasError };
     }
 
-    function collectEngineSubscriptionsFromRows(latestSubs, removedUrls) {
-      const removed = new Set(removedUrls); const newSubs = latestSubs.filter(s => s.builtin || !removed.has(s.url));
-      const seen = new Set(); let hasError = false;
+    function collectUnifiedSubscriptionsFromRows(latestSubs = subscriptions, removedKeys = []) {
+      const removed = new Set(removedKeys);
+      const newSubs = latestSubs.filter(s => (s.kind === 'engine' && isBuiltinEngineSub(s)) || !removed.has((s.kind || 'rules') + '\u0000' + s.url));
+      let hasError = false; const seen = new Set();
+      const drop = (kind, url) => {
+        if (!url) return;
+        for (let i = newSubs.length - 1; i >= 0; i--) {
+          if ((newSubs[i].kind || 'rules') === kind && newSubs[i].url === url && !(kind === 'engine' && isBuiltinEngineSub(newSubs[i]))) newSubs.splice(i, 1);
+        }
+      };
       container.querySelectorAll('.serh-subscription-row').forEach(row => {
-        const input = row.querySelector('.serh-subscription-url'); const url = input.value.trim(); const origUrl = row.dataset.originalUrl || '';
-        const builtin = row.dataset.builtin === '1'; const enabled = row.querySelector('.serh-subscription-enable-toggle').checked;
-        const msgDiv = row.querySelector('.serh-subscription-status-message'); row.classList.remove('serh-subscription-row-invalid');
-        msgDiv.textContent = ''; msgDiv.className = 'serh-subscription-status-message';
-        if (!url) { if (origUrl && !builtin) { const at = newSubs.findIndex(s => s && s.url === origUrl && !s.builtin); if (at >= 0) newSubs.splice(at, 1); } return; }
+        const input = row.querySelector('.serh-subscription-url'); const url = input.value.trim();
+        const origUrl = row.dataset.originalUrl || ''; const kind = row.dataset.kind === 'engine' ? 'engine' : 'rules';
+        const origKind = row.dataset.originalKind || kind; const builtin = row.dataset.builtin === '1';
+        const toggle = row.querySelector('.serh-subscription-enable-toggle'); const enabled = toggle ? toggle.checked : true;
+        const msgDiv = row.querySelector('.serh-subscription-status-message');
+        row.classList.remove('serh-subscription-row-invalid'); msgDiv.textContent = ''; msgDiv.className = 'serh-subscription-status-message';
+        if (!url) { row.dataset.originalUrl = ''; if (origUrl && !builtin) drop(origKind, origUrl); return; }
         if (!/^https?:\/\//i.test(url)) {
           row.classList.add('serh-subscription-row-invalid'); msgDiv.textContent = t('subLinkInvalid'); msgDiv.className = 'serh-subscription-status-message error'; hasError = true; return;
         }
-        if (seen.has(url)) return; seen.add(url);
-        const existing = latestSubs.find(s => s.url === url) || (builtin ? latestSubs.find(s => s.builtin) : null) || {};
-        if (origUrl && origUrl !== url && !builtin) {
-          const oldIndex = newSubs.findIndex(s => s.url === origUrl && !s.builtin); if (oldIndex >= 0) newSubs.splice(oldIndex, 1);
-        }
+        const key = kind + '\u0000' + url;
+        if (seen.has(key)) { if (origUrl && !builtin) drop(origKind, origUrl); return; }
+        seen.add(key);
+        const existing = latestSubs.find(s => (s.kind || 'rules') === kind && s.url === url) || (builtin ? latestSubs.find(s => s.kind === 'engine' && isBuiltinEngineSub(s)) : null) || {};
+        if (origUrl && !builtin && (origKind !== kind || origUrl !== url)) drop(origKind, origUrl);
+        if (origUrl && origUrl !== url) drop(kind, origUrl);
+        if (origKind !== kind) drop(origKind, url);
         const subData = {
-          url,
+          ...existing, kind, url,
           name: builtin ? t('builtinEngineSub') : (existing.name || ''),
           enabled, builtin: builtin || existing.builtin || undefined,
-          lastUpdate: existing.lastUpdate || 0, lastAttempt: existing.lastAttempt || 0,
-          selectors: existing.selectors || null
+          lastUpdate: existing.lastUpdate || 0, lastAttempt: existing.lastAttempt || 0
         };
-        const at = newSubs.findIndex(s => s.url === url); if (at >= 0) newSubs[at] = subData; else newSubs.push(subData);
+        if (kind === 'engine') subData.selectors = existing.selectors || null;
+        else { subData.rules = existing.rules || []; subData.addedAt = existing.addedAt || Date.now(); }
+        const at = newSubs.findIndex(s => (s.kind || 'rules') === kind && s.url === url);
+        if (at >= 0) newSubs[at] = subData; else newSubs.push(subData);
       });
-      return { newSubs: [...newSubs.filter(s => s.builtin), ...newSubs.filter(s => !s.builtin)], hasError };
+      const deduped = new Map();
+      for (const sub of newSubs) if (sub && sub.url && (!deduped.has(sub.url) || sub.kind === 'engine')) deduped.set(sub.url, sub);
+      return { newSubs: [...deduped.values()], hasError };
     }
 
-    const collectRows = isEngine ? collectEngineSubscriptionsFromRows : collectSubscriptionsFromRows;
-
     function persistCurrent() {
-      const latestSubs = spec.get(); const { newSubs } = collectRows(latestSubs, deletedUrls);
-      const savedSubs = newSubs.filter(s => s.url); const changed = spec.signature(savedSubs) !== spec.signature(latestSubs);
-      spec.save(savedSubs); deletedUrls.clear(); subscriptions = spec.get();
+      const latestSubs = getUnifiedSubscriptions();
+      const { newSubs } = collectUnifiedSubscriptionsFromRows(latestSubs, deletedKeys);
+      const savedSubs = newSubs.filter(s => s.url); const changed = unifiedSubSignature(savedSubs) !== unifiedSubSignature(latestSubs);
+      if (changed) { saveUnifiedSubscriptions(savedSubs); afterChange(); }
+      deletedKeys.clear(); subscriptions = getUnifiedSubscriptions();
       container.querySelectorAll('.serh-subscription-row').forEach(row => {
         const input = row.querySelector('.serh-subscription-url'); const currentUrl = input ? input.value.trim() : '';
         if (!input || !/^https?:\/\//i.test(currentUrl)) return;
-        row.dataset.originalUrl = currentUrl; const toggle = row.querySelector('.serh-subscription-enable-toggle');
+        row.dataset.originalUrl = currentUrl; row.dataset.originalKind = row.dataset.kind === 'engine' ? 'engine' : 'rules';
+        const toggle = row.querySelector('.serh-subscription-enable-toggle');
         if (toggle) row.dataset.originalEnabled = String(toggle.checked);
       });
       reindexRows();
-      if (changed) spec.afterChange();
       return true;
     }
 
@@ -7320,11 +7416,13 @@ async function performSubscriptionForUrl(url, showAlerts = true) {
         toggle.onchange = () => {
           const row = toggle.closest('.serh-subscription-row'); const url = (row.querySelector('.serh-subscription-url').value || '').trim();
           if (!/^https?:\/\//i.test(url)) return;
-          const subs = spec.get(); const at = subs.findIndex(s => s && s.url === url); if (at < 0) return;
-          if ((subs[at].enabled !== false) === toggle.checked) return;
-          subs[at].enabled = toggle.checked; spec.save(subs); subscriptions = spec.get();
-          row.dataset.originalEnabled = String(toggle.checked);
-          spec.afterChange();
+          const kind = row.dataset.kind === 'engine' ? 'engine' : 'rules';
+          const list = kind === 'engine' ? getEngineSubscriptions() : getSubscriptions();
+          const at = list.findIndex(s => s && s.url === url); if (at < 0) return;
+          if ((list[at].enabled !== false) === toggle.checked) return;
+          list[at].enabled = toggle.checked;
+          if (kind === 'engine') saveEngineSubscriptions(list); else saveSubscriptions(list);
+          subscriptions = getUnifiedSubscriptions(); row.dataset.originalEnabled = String(toggle.checked); afterChange();
         };
       });
     }
@@ -7333,20 +7431,21 @@ async function performSubscriptionForUrl(url, showAlerts = true) {
       container.querySelectorAll('.serh-subscription-delete-btn').forEach(btn => {
         btn.onclick = (e) => {
           if (btn.disabled) return; e.stopPropagation(); const row = btn.closest('.serh-subscription-row');
-          const origUrl = (row.dataset.originalUrl || '').trim(); if (origUrl) deletedUrls.add(origUrl);
+          const origUrl = (row.dataset.originalUrl || '').trim(); const origKind = row.dataset.originalKind || row.dataset.kind || 'rules';
+          if (origUrl) deletedKeys.add(origKind + '\u0000' + origUrl);
           row.remove(); reindexRows();
         };
       });
     }
 
-    document.getElementById(`${pid}-add`).onclick = () => {
-      container.appendChild(createRow()); reindexRows(); bindDeleteEvents(); bindToggleEvents();
+    document.getElementById('serh-subscription-add').onclick = () => {
+      container.appendChild(createRow({ kind: 'rules' })); reindexRows(); bindDeleteEvents(); bindToggleEvents();
       container.scrollTop = container.scrollHeight;
     };
 
     reindexRows(); bindDeleteEvents(); bindToggleEvents();
 
-    document.getElementById(`${pid}-import`).onclick = async () => {
+    document.getElementById('serh-subscription-import').onclick = async () => {
       const rows = Array.from(container.querySelectorAll('.serh-subscription-row')); persistCurrent(); showToast(t('importing'), 'info');
       let total = 0, failed = false;
       for (const row of rows) {
@@ -7358,30 +7457,24 @@ async function performSubscriptionForUrl(url, showAlerts = true) {
           row.classList.add('serh-subscription-row-invalid'); msgDiv.textContent = t('subLinkInvalid'); msgDiv.className = 'serh-subscription-status-message error'; failed = true; continue;
         }
         try {
-          const result = await spec.importOne(url, false); if (!result.success) { failed = true; continue; }
-          total += result.count || 0; row.classList.remove('serh-subscription-row-invalid'); row.dataset.originalUrl = url;
-          msgDiv.textContent = t('subImportSuccess'); msgDiv.className = 'serh-subscription-status-message success';
-          const sub = spec.get().find(s => s && s.url === url);
+          const result = await performUnifiedSubscriptionForUrl(url, false); if (!result.success) { failed = true; continue; }
+          total += result.count || 0;
+          row.dataset.kind = result.kind; row.dataset.originalKind = result.kind; row.dataset.originalUrl = url; row.dataset.builtin = result.builtin ? '1' : '';
+          input.readOnly = !!result.builtin; input.placeholder = result.kind === 'engine' ? 'https://example.com/selectors.js' : 'https://example.com/rules.txt';
+          const del = row.querySelector('.serh-subscription-delete-btn'); if (del) del.disabled = !!result.builtin;
+          row.classList.remove('serh-subscription-row-invalid'); msgDiv.textContent = t('subImportSuccess'); msgDiv.className = 'serh-subscription-status-message success';
+          const sub = getUnifiedSubscriptions().find(s => s.kind === result.kind && s.url === url);
           row.querySelector('.serh-subscription-info').textContent = formatSubInfo(sub);
         } catch (err) {
-          failed = true; console.error(isEngine ? `[引擎订阅] 导入失败 [${url}]:` : `导入失败 [${url}]:`, err);
+          failed = true; console.error(`[订阅] 导入失败 [${url}]:`, err);
           msgDiv.textContent = t('subImportFailed'); msgDiv.className = 'serh-subscription-status-message error';
         }
       }
-      subscriptions = spec.get(); reindexRows(); forceReprocessAll();
-      if (isEngine) {
-        if (total > 0) showToast(t('subscriptionSuccess', { count: total }), 'success');
-        else if (!failed) showToast(t('saved'), 'success');
-      } else if (!rows.some(r => r.querySelector('.serh-subscription-status-message.error'))) {
-        showToast(t('saved'), 'success');
-      }
+      subscriptions = getUnifiedSubscriptions(); reindexRows(); forceReprocessAll();
+      if (!rows.some(r => r.querySelector('.serh-subscription-status-message.error'))) showToast(t('saved'), 'success');
     };
 
-    bindCancelButton(`${pid}-cancel`, () => { cancelDiscardsEdits = true; closePanel(); });
-  }
-
-  function showEngineSubscriptionPanel() {
-    showSubscriptionPanel('engine');
+    bindCancelButton('serh-subscription-cancel', () => { cancelDiscardsEdits = true; closePanel(); });
   }
 
   function hasMatchingWebDAVCredentials(saved, url, username) {
@@ -7875,7 +7968,7 @@ async function performSubscriptionForUrl(url, showAlerts = true) {
   }
 
   function isSerhPanelOpen() {
-    return ['serh-panel', 'serh-subscription-panel', 'serh-engine-sub-panel', 'serh-webdav-panel', 'serh-selector-panel', 'serh-settings-panel', 'serh-hlcolor-panel'].some(id => document.getElementById(id));
+    return ['serh-panel', 'serh-subscription-panel', 'serh-webdav-panel', 'serh-selector-panel', 'serh-settings-panel', 'serh-hlcolor-panel'].some(id => document.getElementById(id));
   }
 
   let _webdavSyncDelayedTimer = null, _webdavSyncPendingWhenPanelOpen = false;
@@ -8099,7 +8192,7 @@ async function performSubscriptionForUrl(url, showAlerts = true) {
   }
 
   function checkAutoSubscription(force = false) {
-    if (!force && !currentConfig.subscriptionAutoUpdate) return; if (!force && isSerhPanelOpen()) return; const subs = getSubscriptions(); if (!subs || subs.length === 0) return;
+    if (!force && currentConfig.subscriptionAutoUpdate === false) return; if (!force && isSerhPanelOpen()) return; const subs = getSubscriptions(); if (!subs || subs.length === 0) return;
     const now = Date.now(); const isDue = (s) => s.enabled && now - (s.lastAttempt || 0) >= AUTO_UPDATE_INTERVAL - AUTO_SYNC_TOLERANCE && (!s.rules || s.rules.length === 0 || now - s.lastUpdate >= AUTO_UPDATE_INTERVAL - AUTO_SYNC_TOLERANCE); if (!subs.some(isDue)) return;
     runBackgroundSync('webdav', async () => {
       if (!force && isSerhPanelOpen()) return;
@@ -8119,7 +8212,7 @@ async function performSubscriptionForUrl(url, showAlerts = true) {
   }
 
   function checkAutoEngineSubscription(force = false) {
-    if (!force && !currentConfig.engineSubAutoUpdate) return;
+    if (!force && currentConfig.subscriptionAutoUpdate === false) return;
     if (!force && isSerhPanelOpen()) return;
     const subs = getEngineSubscriptions(); const now = Date.now();
     const isDue = (s) => s.enabled !== false && now - (s.lastAttempt || 0) >= AUTO_UPDATE_INTERVAL - AUTO_SYNC_TOLERANCE && (!s.selectors || now - (s.lastUpdate || 0) >= AUTO_UPDATE_INTERVAL - AUTO_SYNC_TOLERANCE);
