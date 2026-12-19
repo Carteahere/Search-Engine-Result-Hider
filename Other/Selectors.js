@@ -1,6 +1,6 @@
 ---
 title: 内置引擎
-date: 2026-12-10
+date: 2026-12-20
 note: 云端自动更新文件
 ---
 bing: {
@@ -30,7 +30,7 @@ bing: {
       includeRegex: /^https?:\/\/[^/?#]+\/news(?:[/?#]|$)/i,
       root: 'div.news-card, .newscard',
       url: ['or', [['attribute', 'href', 'a.title[href]'], ['attribute', 'data-url', '[data-url]'], ['attribute', 'url', '[url]'], ['attribute', 'href', 'a[href]']]],
-      title: ['text', 'a.title'],
+      title: ['or', [['text', 'a.title'], ['text', '.title']]],
     }
   },
 },
@@ -46,7 +46,7 @@ google_scholar: {
 google: {
   includeRegex: /^https?:\/\/(?:(?:www|images|video|videos|search|encrypted|m)\.)?google\.(?:[a-z]{2,3}(?:\.[a-z]{2})?|[a-z]{4,})(?::\d+)?\//i,
   excludeRegex: /^https?:\/\/[^/]+\/(?!(?:search|webhp|imghp|videohp)(?:[/?#]|$)|[?#]|$)/i,
-  root: 'div.g, div.MjjYud:not(:has(#m-x-content)):not(:has(span.mgAbYb)):has(a[href])',
+  root: 'div.g, div.MjjYud:not(:has(#m-x-content)):not(:has(span.mgAbYb)):not(:has(.EyBRub)):has(a[href])',
   url: ['or', [['rejectOpaqueRedirect', ['attribute', 'href', 'a[href]']], ['rejectEngineHost', ['regexSubstitute', /^[\s\S]*?((?:[\p{L}\p{N}][\p{L}\p{N}_-]*\.)+\p{L}{2,})[\s\S]*$/u, 'https://$1', ['text', '.lJQCTe, .XVWGNd, .R8BTeb, span.ob9lvb, .eip8Bb']]], ['rejectEngineHost', ['regexSubstitute', /^[\s\S]*?((?:[\p{L}\p{N}][\p{L}\p{N}_-]*\.)+\p{L}{2,})[\s\S]*$/u, 'https://$1', ['text', 'cite']]], ['attribute', 'href', 'a[href]']]],
   title: ['or', [['text', 'h3'], ['text', 'div[role="heading"]'], ['text', '.LC20lb'], ['text', '.DKV0Md'], ['text', '.sXLaOe'], ['text', '.c9DxTc'], ['text', 'a h3']]],
   snippet: ['or', [['text', '.st'], ['text', '.VwiC3b'], ['text', '.s3v9rd'], ['text', '.IsZvec'], ['text', '.lyLwlc'], ['text', '.yXK7lf'], ['text', '.ITZIwc'], ['text', '.n0jPhd']]],
@@ -91,7 +91,7 @@ duckduckgo: {
   root: '[data-testid="result"], [data-testid="web-vertical"] li > article, .result, .web-result, .tile',
   url: ['or', [['attribute', 'href'], ['attribute', 'href', 'a[data-testid="result-extras-url-link"]'], ['attribute', 'href', 'a[data-testid="result-title-a"]'], ['attribute', 'href', 'h2 > a'], ['attribute', 'href', '.result__url'], ['attribute', 'href', 'a[href]']]],
   title: ['or', [['text', 'a[data-testid="result-title-a"]'], ['text', '.result__title'], ['text', '.tile__title'], ['text', '.tile--title__title'], ['text', 'h2 a'], ['text', 'a h2'], ['text', 'h2']]],
-  snippet: ['or', [['text', '[data-testid="result-snippet"]'], ['text', '[data-result="snippet"]'], ['text', '.result__snippet']]],
+  snippet: ['or', [['text', '[data-testid="result-snippet"]'], ['text', '[data-result="snippet"]'], ['text', '.result__snippet'], ['text', 'h2 + div > span:last-child']]],
   command: { link: { redirects: [{ path: /^\/l\/?$/, params: ['uddg'], codec: 'url' }] } },
   pages: {
     images: {
@@ -116,7 +116,7 @@ yandex: {
     images: {
       includeRegex: /^https?:\/\/images\.|^https?:\/\/[^/?#]+\/images(?:[/?#]|$)/i,
       button: false,
-      root: '.JustifierRowLayout-Item, div.SerpItem',
+      root: 'div.SerpItem, .JustifierRowLayout-Item:not(:has(div.SerpItem))',
       url: ['or', [['queryParam', 'img_url', ['attribute', 'href', 'a[href*="img_url="]']], ['attribute', 'href', 'a[href]']]],
       title: ['or', [['attribute', 'alt', 'img[alt]'], ['attribute', 'alt', 'img']]],
     },
@@ -140,7 +140,7 @@ brave: {
   root: '.snippet[data-type="web"], .snippet[data-type="news"], .snippet[data-type="videos"], .image-wrapper',
   url: ['attribute', 'href', 'a[href]'],
   title: ['or', [['text', '.title'], ['text', '.snippet-title'], ['text', '.img-title']]],
-  snippet: ['or', [['text', '.generic-snippet .content'], ['text', '.generic-snippet'], ['text', '.line-clamp-dynamic'], ['text', '.snippet-description'], ['text', '.description']]],
+  snippet: ['or', [['text', '.generic-snippet .content'], ['text', '.generic-snippet'], ['text', '.line-clamp-dynamic'], ['text', '.snippet-description'], ['text', '.description'], ['text', '.video-snippet .content'], ['text', '.inline-qa-answer']]],
   button: { inset: { top: '10px', right: '5px' } },
   pages: {
     images: {
@@ -163,8 +163,8 @@ startpage: {
   includeRegex: /^https?:\/\/(?:(?:www|eu|m)\.)?startpage\.com(?::\d+)?(?:[/?#]|$)/i,
   root: 'div.result, .w-gl__result',
   url: ['or', [['attribute', 'href', 'a.result-link[href]'], ['attribute', 'href', 'a.wgl-site-title[href]'], ['attribute', 'href', 'a.wgl-display-url[href]'], ['attribute', 'href', 'a.display-url[href]'], ['attribute', 'href', '.w-gl__result-title[href]'], ['attribute', 'href', 'a[href]']]],
-  title: ['or', [['text', 'a.result-link'], ['text', 'h2.wgl-title'], ['text', 'a.wgl-site-title'], ['text', '.w-gl__result-title']]],
-  snippet: ['or', [['text', 'p.description'], ['text', '.result__main > p'], ['text', '.w-gl__description']]],
+  title: ['or', [['text', 'a.result-link'], ['text', 'h2.wgl-title'], ['text', 'a.wgl-site-title'], ['text', '.w-gl__result-title'], ['text', '.top-square-image .headline a']]],
+  snippet: ['or', [['text', 'p.description'], ['text', '.result__main > p'], ['text', '.w-gl__description'], ['text', '.top-square-image .description']]],
   pages: {
     images: {
       includeRegex: /[?&]cat=images(?:&|#|$)/i,
@@ -201,14 +201,14 @@ yahoo_japan: {
     images: {
       includeRegex: /^https?:\/\/(?:images\.[^/]*yahoo\.co\.jp|(?:[a-z0-9-]+\.)*search\.yahoo\.co\.jp\/image\/search(?:[/?#]|$))/i,
       button: false,
-      root: '.sw-ThumbnailGrid__columnItem, #isr div:has(> a[data-cl-params]), a.sw-Thumbnail',
+      root: 'div.sw-Thumbnail, .sw-ThumbnailGrid__columnItem:has(a.sw-Thumbnail)',
       url: ['or', [['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^(?:[\s\S]*?;)?targurl:\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^;]*)?)(?:;[\s\S]*)?$/i, 'https://$1', ['attribute', 'data-cl-params', 'a.sw-Thumbnail']]], ['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^(?:[\s\S]*?;)?targurl:\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^;]*)?)(?:;[\s\S]*)?$/i, 'https://$1', ['attribute', 'data-cl-params', 'a']]], ['attribute', 'href', 'a[href]']]],
-      title: ['or', [['text', '.sw-ThumbnailGrid__title'], ['attribute', 'alt', 'img[alt]'], ['attribute', 'alt', 'img']]],
-      snippet: ['text', '.sw-ThumbnailGrid__domain'],
+      title: ['or', [['text', '.sw-Thumbnail__title'], ['text', '.sw-ThumbnailGrid__title'], ['attribute', 'alt', 'img[alt]'], ['attribute', 'alt', 'img']]],
+      snippet: ['or', [['text', '.sw-Thumbnail__domain'], ['text', '.sw-ThumbnailGrid__domain']]],
     },
     videos: {
       includeRegex: /^https?:\/\/(?:videos?\.[^/]*yahoo\.co\.jp|(?:[a-z0-9-]+\.)*search\.yahoo\.co\.jp\/video\/search(?:[/?#]|$))/i,
-      root: '.Algo, a.sw-ListItem__wrapper[href], section.sw-ListItem, .sw-CardBase',
+      root: '.Algo, .sw-CardBase:has(a[href]), section.sw-ListItem:has(a[href]):not(.sw-CardBase section.sw-ListItem)',
       url: ['or', [['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^(?:[\s\S]*?;)?targurl:\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^;]*)?)(?:;[\s\S]*)?$/i, 'https://$1', ['attribute', 'data-cl-params', 'a']]], ['attribute', 'href', 'a.sw-Card__titleInner[href]'], ['attribute', 'href', 'a[href]']]],
       title: ['or', [['text', '.sw-ListItem__title'], ['text', '.sw-Card__titleMain'], ['text', 'h3'], ['text', '.s-title']]],
       snippet: ['or', [['text', '.sw-Card__columnItem--grow p'], ['text', '.sw-Card__section p'], ['text', 'p'], ['text', '.sw-Card__description'], ['text', '.sw-Text__body']]],
@@ -217,8 +217,8 @@ yahoo_japan: {
       includeRegex: /^https?:\/\/news\./i,
       root: 'li:has(a[href*="/articles/"])',
       url: ['attribute', 'href', 'a[href*="/articles/"]'],
-      title: ['or', [['text', 'div.newsFeed_item_body > div:nth-child(2) > div:nth-child(1)'], ['text', 'p'], ['text', 'a[href*="/articles/"]']]],
-      snippet: ['text', 'p'],
+      title: ['or', [['text', 'a[href*="/articles/"] > div:nth-child(2) > div:nth-child(1)'], ['text', 'a[href*="/articles/"] > div:first-child > div:nth-child(2) > div:nth-child(1)'], ['text', 'div.newsFeed_item_body > div:nth-child(2) > div:nth-child(1)'], ['text', 'p'], ['text', 'a[href*="/articles/"]']]],
+      snippet: ['or', [['text', 'a[href*="/articles/"] > div:nth-child(2) > div:nth-child(2) > div:nth-child(1)'], ['text', 'a[href*="/articles/"] > div:first-child > div:nth-child(2) > div:nth-child(2)'], ['text', 'p']]],
     }
   },
 },
@@ -257,10 +257,10 @@ yahoo: {
 },
 so360: {
   includeRegex: /^https?:\/\/(?:(?:www|m|news)\.)?so\.com(?::\d+)?(?:[/?#]|$)/i,
-  root: 'li.res-list:not(.mso-recommend-card):not(.guide-rel), div.res-list:not(.mso-recommend-card):not(.guide-rel)',
+  root: 'li.res-list:not(.mso-recommend-card):not(.guide-rel):not(:has(#mohe-ai_address_agent)), div.res-list:not(.mso-recommend-card):not(.guide-rel):not(:has(#mohe-ai_address_agent))',
   url: ['or', [['attribute', 'href', 'h3 a[href]'], ['attribute', 'href', 'a:has(> h3)[href]'], ['attribute', 'href', 'a.alink[href]'], ['attribute', 'href', '.g-linkinfo a[href]'], ['attribute', 'href', 'a[href]']]],
   title: ['or', [['text', 'h3.res-title a'], ['text', 'h3 a'], ['text', '.res-title'], ['text', '.g-title a'], ['text', '.g-title']]],
-  snippet: ['or', [['text', '.res-desc'], ['text', '.res-list-summary'], ['text', '.mh-desc'], ['text', '.summary']]],
+  snippet: ['or', [['text', '.res-desc'], ['text', '.res-list-summary'], ['text', '.mh-desc'], ['text', '.mh-content'], ['text', '.soft-info'], ['text', '.summary']]],
   command: {
     link: {
       redirects: [{ path: /^\/jump\/?$/, params: ['u', 'url'], codec: 'url' }, { path: /(?:\/tc\b|\/link\b)/, params: ['url'], codec: 'url' }],
@@ -287,7 +287,7 @@ sogou: {
 },
 toutiao: {
   includeRegex: /^https?:\/\/(?:so|m)\.toutiao\.com(?::\d+)?(?:[/?#]|$)/i,
-  root: '.result-content',
+  root: '.result-content:has(a[href*="/search/jump"], a.l-card-title[href], a[href]:not([href*="/search?"]), .cs-header a[href])',
   url: ['or', [['attribute', 'href', 'a[href*="/search/jump"]'], ['attribute', 'href', 'a.l-card-title[href]'], ['attribute', 'href', 'a[href]:not([href*="/search?"])'], ['attribute', 'href', '.cs-header a[href]']]],
   title: ['or', [['text', 'a[href*="/search/jump"]'], ['text', '.l-card-title a'], ['text', '.l-card-title'], ['text', '.cs-header a']]],
   snippet: ['or', [['text', '.cs-card-content .text-regular'], ['text', '.cs-source'], ['text', '.l-paragraph'], ['text', '.l-source']]],
@@ -307,7 +307,7 @@ toutiao: {
 },
 quark: {
   includeRegex: /^https?:\/\/(?:(?:www|m|so)\.)?quark\.cn(?::\d+)?(?:[/?#]|$)|^https?:\/\/(?:(?:quark|yz)\.)?(?:(?:www|m)\.)?sm\.cn(?::\d+)?(?:[/?#]|$)/i,
-  root: 'div.qk-card',
+  root: 'div.qk-card:has(.qk-title a[href])',
   url: ['or', [['attribute', 'href', '.qk-title a[href]'], ['attribute', 'href', 'a.qk-link-wrapper[href]'], ['attribute', 'href', 'a[href]']]],
   title: ['or', [['text', '.qk-title-text'], ['text', '.qk-title'], ['text', 'a.qk-link-wrapper']]],
   snippet: ['or', [['text', '.qk-paragraph-text'], ['text', '.qk-paragraph']]],
