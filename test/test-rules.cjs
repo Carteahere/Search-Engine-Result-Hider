@@ -592,7 +592,7 @@ assert('规则-057: 三方合并保留YAML frontmatter首尾---且只合并正�
 const api = makeRulesApi();
 
 const plainApi = new Function('function t(k) { return k; }\nconst currentConfig = { debug: false };\n' +
-  extractFn(src, 'extractYamlRuleItems') + '\n' + extractFn(src, 'parseRulesetContent') + '\nreturn parseRulesetContent;')();
+  extractFn(src, 'findYamlFrontmatterRange') + '\n' + extractFn(src, 'extractYamlRuleItems') + '\n' + extractFn(src, 'parseRulesetContent') + '\nreturn parseRulesetContent;')();
 // 标量引号仅在起始处生效, 中部撇号不吞注释与后续段
 assert('规则-045: flow值中部撇号+尾注释不吞后文段落', (() => {
   const r = plainApi("rules: [bob's.com, x.com] # don't\nwhitelist:\n  - d.com\n...\n@@|https://x.com/p[1]\n");
@@ -700,6 +700,12 @@ assert('规则-058: Lite三方合并保留YAML frontmatter首尾---且只合并�
   const yHead = api.parseRulesetContent('---\ntitle: My List\n---\n*://*.b.com/*\n');
   const yNameFirst = api.parseRulesetContent('name: RealName\ntitle: Sample ruleset\nrules:\n  - c.com\n');
   assert('规则-055: title元数据读作订阅名且无前导---的title单词值按YAML解析不混入幽灵规则', yTitle.meta.name === 'AdBlock' && JSON.stringify(api.collectSubscriptionRules(yTitle.lines.map((l) => l.trim()))) === JSON.stringify(['*://*.a.com/*']) && yHead.meta.name === 'My List' && JSON.stringify(api.collectSubscriptionRules(yHead.lines.map((l) => l.trim()))) === JSON.stringify(['*://*.b.com/*']) && yNameFirst.meta.name === 'RealName');
+}
+// 修复留档: parseRulesetContent复用findYamlFrontmatterRange, YAML以...收尾时名称可读且不混入幽灵规则(主版)
+{
+  const api = makeFilterApi();
+  const yDots = api.parseRulesetContent('---\ntitle: My Rules\n...\n*://a.com/*\n');
+  assert('规则-061: YAML以...收尾与---收尾同样可读订阅名且不混入幽灵规则', yDots.meta.name === 'My Rules' && JSON.stringify(api.collectSubscriptionRules(yDots.lines.map((l) => l.trim()))) === JSON.stringify(['*://a.com/*']));
 }
 
 {

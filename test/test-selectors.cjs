@@ -131,7 +131,7 @@ api.setHost('www.google.com'); api.setHref('https://www.google.com/search?q=x');
 const userPriority = api.getSearchEngine() === 'myuser' && api.getRootSelector('myuser') === 'div.user';
 api.setStore({});
 api.setSubStore([]);
-check('选择器-002: 自定义引擎优先于订阅与内置且无自定义订阅时回退内置引擎', userPriority && api.getSearchEngine() === 'google' && api.getRootSelector('google') === 'div.g, div.MjjYud:not(:has(#m-x-content)):not(:has(span.mgAbYb)):has(a[href])');
+check('选择器-002: 自定义引擎优先于订阅与内置且无自定义订阅时回退内置引擎', userPriority && api.getSearchEngine() === 'google' && api.getRootSelector('google') === 'div.g, div.MjjYud:not(:has(#m-x-content)):not(:has(span.mgAbYb)):not(:has(.EyBRub)):has(a[href])');
 api.setHost('www.bing.com'); api.setHref('https://www.bing.com/images/search?q=x');
 api.setStore({ bing: { root: 'div.custom-bing' } });
 const customTop = api.getRootSelector('bing') === 'li:has(div.iuscp), div.iuscp, div.imgpt';
@@ -146,7 +146,7 @@ api.setHref('https://www.google.com/search?q=x&tbm=nws'); const gNewsCont = api.
 api.setHost('www.bing.com');
 api.setHref('https://www.bing.com/videos/search?q=x'); const bVideoCont = api.getRootSelector('bing');
 api.setHref('https://www.bing.com/news/search?q=x'); const bNewsCont = api.getRootSelector('bing');
-check('选择器-004: 视频/新闻按真实卡片容器返回', gVideoCont === 'div.PmEWq, div.MjjYud:has(a[href]):not(:has(div.PmEWq))' && gNewsCont === 'a.aJWbwf, [data-news-cluster-id]' && bVideoCont === 'div.mc_vtvc' && bNewsCont === 'div.news-card, .newscard');
+check('选择器-004: 视频/新闻按真实卡片容器返回', gVideoCont === 'div.PmEWq, div.MjjYud:has(a[href]):not(:has(div.PmEWq, div.vG22wb)), div.vG22wb' && gNewsCont === 'a.aJWbwf, [data-news-cluster-id]' && bVideoCont === 'div.mc_vtvc' && bNewsCont === 'div.news-card, .newscard');
 api.setHost('www.google.com');
 api.setSubStore([{ url: 'https://example.com/subs.js', enabled: true, selectors: { yahoo: { match: '^https?:\\/\\/(?:[^\\/?#]*\\.)?search\\.yahoo\\.co\\.jp(?:[\\/?#]|$)', root: '.sub-y' }, yahoo_japan: { match: '^https?:\\/\\/search\\.yahoo\\.co\\.jp(?:[\\/?#]|$)', root: '.sub-yj' } } }]);
 api.setHost('search.yahoo.co.jp');
@@ -159,7 +159,7 @@ check('选择器-007: 对象与字符串match非法flags报错且合法通过', 
 const P1 = api.serializeSelectors();
 const R1 = api.parseSelectorText(P1);
 // 修复留档: parseSelectorText将带flags正则字面量归一化为{source,flags}对象, 断言取.source与选择器-010/013同口径
-check('选择器-008: 序列化→解析往返一致', /bing:\s*\{/.test(P1) && /includeRegex: \//.test(P1) && !R1.errors.length && !!R1.config && R1.config.bing.includeRegex.source === api.getSelectors().bing.includeRegex.source && R1.config.google.root === 'div.g, div.MjjYud:not(:has(#m-x-content)):not(:has(span.mgAbYb)):has(a[href])');
+check('选择器-008: 序列化→解析往返一致', /bing:\s*\{/.test(P1) && /includeRegex: \//.test(P1) && !R1.errors.length && !!R1.config && R1.config.bing.includeRegex.source === api.getSelectors().bing.includeRegex.source && R1.config.google.root === 'div.g, div.MjjYud:not(:has(#m-x-content)):not(:has(span.mgAbYb)):not(:has(.EyBRub)):has(a[href])');
 const R4 = api.parseSelectorText('e8: { match: /a[/ }');
 const R5 = api.parseSelectorText('e7: { match: /a/q }');
 const RC = api.parseSelectorText('// head\nmysite: {\n  /* a */ match: /(?:^|\\.)x\\.com$/, // b\n  root: ".r"\n} // tail');
@@ -551,8 +551,8 @@ function createEnv() {
           return true;
         });
       },
-      setAttribute(k) { this.attrs[k] = true; if (k === 'data-observed') this.observed = true; },
-      removeAttribute(k) { delete this.attrs[k]; if (k === 'data-observed') this.observed = false; },
+      setAttribute(k) { this.attrs[k] = true; if (k === 'data-serh-observed') this.observed = true; },
+      removeAttribute(k) { delete this.attrs[k]; if (k === 'data-serh-observed') this.observed = false; },
       contains() { return false; },
       querySelector(sel) { return sel === '.serh-quick-block' ? this.quickBtn : null; },
     };
@@ -562,9 +562,9 @@ function createEnv() {
   const documentStub = {
     querySelectorAll(sel) {
       queries.push(sel);
-      if (sel === '[data-observed]') return elements.filter((e) => e.observed);
-      if (sel === '[data-blocker-processed], [data-observed]') return elements.filter((e) => e.observed || e.attrs['data-blocker-processed']);
-      const m = sel.match(/^:is\(([\s\S]+)\):not\(\[data-observed\]\)$/);
+      if (sel === '[data-serh-observed]') return elements.filter((e) => e.observed);
+      if (sel === '[data-serh-processed], [data-serh-observed]') return elements.filter((e) => e.observed || e.attrs['data-serh-processed']);
+      const m = sel.match(/^:is\(([\s\S]+)\):not\(\[data-serh-observed\]\)$/);
       if (m) { const groups = m[1].split(',').map((s) => s.trim()); return elements.filter((e) => !e.observed && groups.some((g) => e.matches(g))); }
       return [];
     },
@@ -649,10 +649,13 @@ function createTeardownEnv() {
   const statusEl = { removed: 0, remove() { this.removed++; } };
   const observer = { disconnectCalls: 0, disconnect() { this.disconnectCalls++; } };
   const counters = { removeGlobalCalls: 0, stopSyncCalls: 0 };
-  const documentStub = { querySelectorAll: (sel) => (sel === '[data-observed]' ? observed : []), getElementById: (id) => (id === 'serh-status' ? statusEl : null) };
+  const classRemoved = []; const collapseStyle = { removed: 0, remove() { this.removed++; } };
+  const bodyStub = { classList: { remove(c) { classRemoved.push(c); } } };
+  const documentStub = { body: bodyStub, querySelectorAll: (sel) => (sel === '[data-serh-observed]' ? observed : []), getElementById: (id) => (id === 'serh-status' ? statusEl : null) };
   const resultObserver = { unobserve(el) { el.unobserved++; } };
-  const api = new Function('document', 'resultObserver', 'statusEl', 'observer', 'counters', `
+  const api = new Function('document', 'resultObserver', 'statusEl', 'observer', 'counters', 'collapseStyle', `
     let _engineSiteSetup = true; let _domObserver = observer;
+    let _collapseStyleEl = collapseStyle;
     let _hrefUrlCache = new WeakMap(); const _hrefChangedContainers = new Set();
     const _contentChangedContainers = new Set(); let _resultContentCache = new WeakMap();
     let _resultRetryCounts = new WeakMap();
@@ -663,19 +666,26 @@ function createTeardownEnv() {
     let _blockConfirmOutsideHandler = null; function resetResultStyles(el) { el.reset++; }
     function clearTimeout() {} function removeGlobalStyles() { counters.removeGlobalCalls++; }
     function stopBackgroundSync() { counters.stopSyncCalls++; }
+    let panelOpen = false; function isSerhPanelOpen() { return panelOpen; }
     ${extractFn(src, 'teardownEngineSite')}
-    return { teardownEngineSite, state: () => ({ setup: _engineSiteSetup, observer: _domObserver, showHidden: showHiddenResults, observedSelector: _observedSelector, batchId: forceReprocessBatchId }) };
-  `)(documentStub, resultObserver, statusEl, observer, counters);
-  return { api, counters, statusEl, observer, observed };
+    return { teardownEngineSite, setPanelOpen: (v) => { panelOpen = v; }, state: () => ({ setup: _engineSiteSetup, observer: _domObserver, showHidden: showHiddenResults, observedSelector: _observedSelector, batchId: forceReprocessBatchId }) };
+  `)(documentStub, resultObserver, statusEl, observer, counters, collapseStyle);
+  return { api, counters, statusEl, observer, observed, classRemoved, collapseStyle };
 }
 {
-  const { api, counters, statusEl, observer, observed } = createTeardownEnv();
+  const { api, counters, statusEl, observer, observed, classRemoved, collapseStyle } = createTeardownEnv();
   api.teardownEngineSite();
   api.teardownEngineSite();
-  check('选择器-053: 重复 teardown 不重复执行', counters.removeGlobalCalls === 1 && statusEl.removed === 1);
+  check('选择器-053: 重复 teardown 不重复执行且清理折叠/暗色类与折叠样式', counters.removeGlobalCalls === 1 && statusEl.removed === 1 && classRemoved.includes('serh-collapse-on') && classRemoved.includes('serh-dark-on') && collapseStyle.removed === 1);
+}
+{
+  const { api, classRemoved } = createTeardownEnv();
+  api.setPanelOpen(true);
+  api.teardownEngineSite();
+  check('选择器-114: teardown时面板仍打开则不移除暗色类', !classRemoved.includes('serh-dark-on') && classRemoved.includes('serh-collapse-on'));
 }
 
-// reprocessContainer: processSingleResult 以 data-blocker-processed 短路, 重处理前须先清除
+// reprocessContainer: processSingleResult 以 data-serh-processed 短路, 重处理前须先清除
 {
   const reprocessFn = extractFn(src, 'reprocessContainer');
   function makeFactory(processImpl) {
@@ -703,7 +713,7 @@ function createTeardownEnv() {
     const { calls, api } = makeFactory("throw new Error('boom');");
     const el = makeContainer();
     api.reprocessContainer(el);
-    check('选择器-054: 重处理异常不标记完成且转交观察器重试', el.hasAttribute('data-blocker-processed') === false && calls.observe === 1);
+    check('选择器-054: 重处理异常不标记完成且转交观察器重试', el.hasAttribute('data-serh-processed') === false && calls.observe === 1);
     const gone = makeContainer(false);
     api.reprocessContainer(gone);
   }
@@ -740,14 +750,14 @@ function createTeardownEnv() {
     api.scheduleResultRetry(el);
     const firstOk = timers.length === 1 && timers[0].ms === Number(delayMatch[1]);
     timers[0].fn();
-    const invariantOk = el.observeCount === 1 && el.hasAttribute('data-observed') === true && el.hasAttribute('data-retry-exhausted') === false && api.hasCount(el);
+    const invariantOk = el.observeCount === 1 && el.hasAttribute('data-serh-observed') === true && el.hasAttribute('data-serh-retry-exhausted') === false && api.hasCount(el);
     const { api: api2, timers: timers2 } = makeRetryEnv();
     const el2 = makeRetryEl();
     api2.scheduleResultRetry(el2); timers2[0].fn();
     api2.scheduleResultRetry(el2); timers2[1].fn();
     api2.scheduleResultRetry(el2); timers2[2].fn();
     api2.scheduleResultRetry(el2);
-    check('选择器-055: 首次异常安排延迟重试重试后保持data-observed不变量且超限后标记待正文变化复活', firstOk && invariantOk && timers2.length === 3 && el2.hasAttribute('data-observed') === true && el2.hasAttribute('data-retry-exhausted') === true && api2.hasCached(el2) && el2.unobserveCount === 1 && !api2.hasCount(el2));
+    check('选择器-055: 首次异常安排延迟重试重试后保持data-serh-observed不变量且超限后标记待正文变化复活', firstOk && invariantOk && timers2.length === 3 && el2.hasAttribute('data-serh-observed') === true && el2.hasAttribute('data-serh-retry-exhausted') === true && api2.hasCached(el2) && el2.unobserveCount === 1 && !api2.hasCount(el2));
   }
 }
 
@@ -757,16 +767,129 @@ function createTeardownEnv() {
   const history = { pushState() {}, replaceState() {} };
   const location = { href: 'https://start.example.com/' };
   const windowStub = { addEventListener: (n, fn) => { (listeners[n] = listeners[n] || []).push(fn); }, dispatchEvent: () => {} };
-  const api = new Function('window', 'location', 'history', 'Event', 'getSearchCategory', 'refreshEngineSite', 'resetSelectorCache', `
-    let _urlChangeHandler = null;
+  const api = new Function('window', 'location', 'history', 'Event', 'getSearchCategory', 'refreshEngineSite', 'resetSelectorCache', 'getSearchEngine', 'getRootCommand', 'rootCommandKey', `
+    let _urlChangeHandler = null; let _catDefCacheKey = null, _catDefCache = null;
     ${extractFn(src, 'ensureUrlWatcher')}
     return { ensureUrlWatcher };
-  `)(windowStub, location, history, class {}, () => 'web', () => { calls.refresh++; }, () => { calls.reset++; });
+  `)(windowStub, location, history, class {}, () => 'web', () => { calls.refresh++; }, () => { calls.reset++; }, () => 'google', () => '.x', (v) => String(v));
   api.ensureUrlWatcher();
   const registered = ['popstate', 'hashchange', 'serh:locationchange'].every((n) => Array.isArray(listeners[n]) && listeners[n].length === 1);
   location.href = 'https://start.example.com/search?q=x';
   listeners.popstate[0]();
   check('选择器-056: URL监听注册popstate/hashchange/自定义事件且路径变化触发重置与刷新', registered && calls.reset === 1 && calls.refresh === 1);
+}
+// hash-only 切换引擎或根选择器时仍触发重置与刷新, 纯 hash 锚点变化不重复刷新
+{
+  function checkHashWatcher(fnSrc) {
+    const listeners = {}; const calls = { refresh: 0, reset: 0 };
+    let engine = 'other'; let root = ''; const location = { href: 'https://start.example.com/' };
+    const history = { pushState() {}, replaceState() {} };
+    const windowStub = { addEventListener: (n, fn) => { (listeners[n] = listeners[n] || []).push(fn); }, dispatchEvent: () => {} };
+    const api = new Function('window', 'location', 'history', 'Event', 'getSearchCategory', 'refreshEngineSite', 'resetSelectorCache', 'getSearchEngine', 'getRootCommand', 'rootCommandKey', `
+      let _urlChangeHandler = null; let _catDefCacheKey = null, _catDefCache = null;
+      ${extractFn(fnSrc, 'ensureUrlWatcher')}
+      return { ensureUrlWatcher };
+    `)(windowStub, location, history, class {}, () => 'web', () => { calls.refresh++; }, () => { calls.reset++; }, () => engine, () => root, (v) => String(v));
+    api.ensureUrlWatcher();
+    const locEvent = Object.keys(listeners).find((n) => n.slice(-15) === ':locationchange');
+    const fire = () => listeners[locEvent][0]();
+    location.href = 'https://start.example.com/#search'; engine = 'custom'; root = '.result'; fire();
+    const switchedIn = calls.reset === 1 && calls.refresh === 1;
+    location.href = 'https://start.example.com/#anchor'; fire();
+    const anchorSkipped = calls.reset === 1 && calls.refresh === 1;
+    location.href = 'https://start.example.com/#images'; root = '.img'; fire();
+    const rootChanged = calls.reset === 2 && calls.refresh === 2;
+    location.href = 'https://start.example.com/'; engine = 'other'; root = ''; fire();
+    const switchedOut = calls.reset === 3 && calls.refresh === 3;
+    return switchedIn && anchorSkipped && rootChanged && switchedOut;
+  }
+  const liteSrc = readRepoFile('Lite.user.js');
+  check('选择器-112: hash-only切换引擎或页面根选择器触发刷新而纯锚点跳过(主版+Lite)', checkHashWatcher(src) && checkHashWatcher(liteSrc));
+}
+
+// 偏好缺失时从旧配置一次性迁移并回写且可见时轻量同步
+{
+  function checkPrefsMigration(fnSrc) {
+    const m = fnSrc.match(/const PREFS_DEFAULTS = (\{[^}]*\});/);
+    if (!m) return false;
+    const defaults = eval(`(${m[1]})`);
+    const store = { searchfilter_blocker: { language: 'en', darkMode: 'dark', uiScale: 'xl', collapseMode: true, subscriptionAutoUpdate: false, engineSubAutoUpdate: false, rules: ['*://x.com/*'] } };
+    const GM_getValue = (k, d) => Object.prototype.hasOwnProperty.call(store, k) ? store[k] : d;
+    const GM_setValue = (k, v) => { store[k] = v; };
+    const currentConfig = { language: 'zh-CN', darkMode: 'system', uiScale: 'l', collapseMode: false, subscriptionAutoUpdate: true, engineSubAutoUpdate: true };
+    const api = new Function('GM_getValue', 'GM_setValue', 'CONFIG_KEY', 'PREFS_KEY', 'PREFS_DEFAULTS', 'PREFS_MIGRATED_KEY', 'currentConfig', `
+      let _engineSiteSetup = false, _configLoaded = false;
+      ${extractFn(fnSrc, 'loadPrefs')}
+      ${extractFn(fnSrc, 'savePrefs')}
+      ${extractFn(fnSrc, 'syncPrefsFromStore')}
+      return { loadPrefs, savePrefs, syncPrefsFromStore, currentConfig, setLoaded: (v) => { _configLoaded = v; } };
+    `)(GM_getValue, GM_setValue, 'searchfilter_blocker', 'searchfilter_prefs', defaults, 'searchfilter_prefs_migrated', currentConfig);
+    const first = api.loadPrefs();
+    const written = store.searchfilter_prefs;
+    const fallbackOk = first.language === 'en' && first.darkMode === 'dark' && first.collapseMode === true && (!('subscriptionAutoUpdate' in defaults) || (first.subscriptionAutoUpdate === false && first.engineSubAutoUpdate === false)) && !!written && written.language === 'en' && store.searchfilter_prefs_migrated === true;
+    const changed = api.syncPrefsFromStore();
+    const synced = changed === true && api.currentConfig.language === 'en' && api.currentConfig.darkMode === 'dark' && (!('subscriptionAutoUpdate' in defaults) || (api.currentConfig.subscriptionAutoUpdate === false && api.currentConfig.engineSubAutoUpdate === false));
+    store.searchfilter_blocker = { ...store.searchfilter_blocker, language: 'zh-CN', darkMode: 'light' };
+    api.setLoaded(true);
+    const skipped = api.syncPrefsFromStore() === false && api.currentConfig.language === 'en' && api.loadPrefs().language === 'en';
+    api.savePrefs({ language: 'en', darkMode: 'dark', uiScale: 'xl', collapseMode: true });
+    api.setLoaded(false);
+    store.searchfilter_prefs = { ...store.searchfilter_prefs, language: 'zh-CN' };
+    const changedAgain = api.syncPrefsFromStore();
+    return fallbackOk && synced && skipped && changedAgain === true && api.currentConfig.language === 'zh-CN';
+  }
+  const liteSrc = readRepoFile('Lite.user.js');
+  check('选择器-113: 偏好缺失时从旧配置一次性迁移并回写且配置加载后不再回退(主版+Lite)', checkPrefsMigration(src) && checkPrefsMigration(liteSrc));
+}
+
+// 配置外部变更检查在非引擎站点应避开所有打开的面板且配置加载后跳过轻量同步
+{
+  function checkExternalConfigGuard(fnSrc, prefix) {
+    const panelIds = ['panel', 'blockstats-panel', 'selector-panel', 'settings-panel', 'hlcolor-panel'];
+    if (prefix === 'serh-') panelIds.push('subscription-panel', 'webdav-panel');
+    const documentStub = { getElementById: (id) => (openIds.has(id) ? {} : null) };
+    const openIds = new Set();
+    const calls = { check: 0 };
+    const api = new Function('document', prefix === 'serh-' ? 'isSerhPanelOpen' : 'isSerhlPanelOpen', 'calls', `
+      let _configStoreSignature = null, _engineSiteSetup = false, _configLoaded = false;
+      const currentConfig = { language: 'zh-CN' };
+      function getConfigStoreSignature() { return '{}'; }
+      function adoptStoredConfigIfNewer() { calls.check++; return false; }
+      function applyGlobalConfigUi() {} function forceReprocessAll() {}
+      function registerMenu() {}
+      ${extractFn(fnSrc, 'checkExternalConfigChange')}
+      return { checkExternalConfigChange };
+    `)(documentStub, () => [...openIds].some(id => documentStub.getElementById(id)), calls);
+    let ok = true;
+    for (const id of panelIds) {
+      openIds.add(prefix + id);
+      ok = ok && api.checkExternalConfigChange() === false;
+      openIds.clear();
+    }
+    return ok && calls.check === 0 && api.checkExternalConfigChange() === false && calls.check === 1;
+  }
+  check('选择器-115: 任一面板打开时跳过外部配置 adopted(主版+Lite)', checkExternalConfigGuard(src, 'serh-') && checkExternalConfigGuard(readRepoFile('Lite.user.js'), 'serhl-'));
+}
+// 关闭最后面板时未加载配置同步轻量偏好已加载配置检查外部配置变更
+{
+  function checkPanelCloseRefresh(fnSrc) {
+    const calls = { sync: 0, check: 0, menu: 0, ui: 0 };
+    const api = new Function('calls', `
+      let _engineSiteSetup = false, _configLoaded = false;
+      function syncPrefsFromStore() { calls.sync++; return true; }
+      function checkExternalConfigChange() { calls.check++; return true; }
+      function registerMenu() { calls.menu++; } function applyGlobalConfigUi() { calls.ui++; }
+      ${extractFn(fnSrc, 'refreshAfterPanelClose')}
+      return { refreshAfterPanelClose, setLoaded: (v) => { _configLoaded = v; }, setEngine: (v) => { _engineSiteSetup = v; } };
+    `)(calls);
+    api.refreshAfterPanelClose();
+    const prefsPath = calls.sync === 1 && calls.check === 0 && calls.menu === 1 && calls.ui === 1;
+    calls.sync = 0; calls.check = 0; calls.menu = 0; calls.ui = 0; api.setLoaded(true); api.refreshAfterPanelClose();
+    const loadedPath = calls.sync === 0 && calls.check === 1 && calls.menu === 0 && calls.ui === 0;
+    calls.sync = 0; calls.check = 0; api.setLoaded(false); api.setEngine(true); api.refreshAfterPanelClose();
+    return prefsPath && loadedPath && calls.sync === 0 && calls.check === 1;
+  }
+  check('选择器-116: 关闭最后面板后未加载配置同步偏好已加载配置检查外部变更(主版+Lite)', checkPanelCloseRefresh(src) && checkPanelCloseRefresh(readRepoFile('Lite.user.js')));
 }
 
 // ensureEngineSiteSetup / refreshEngineSite
@@ -778,6 +901,7 @@ function createTeardownEnv() {
       let _observedSelector = ''; let _searchForm = null;
       let _searchFormHandler = null; let _urlChangeHandler = null;
       function bindSearchForm() {} function syncBodyBindings() {} function applyDarkModeClass() {} function applyCollapseMode() {}
+      function ensureConfigLoaded() {}
       function isEngineSite() { return engine; } function injectGlobalStyles() { calls.inject++; }
       function buildRuleIndex() { calls.build++; } function updateStatus() { calls.status++; }
       function scanNewResults() { calls.scan++; } function startBackgroundSync() { calls.start++; }
@@ -963,23 +1087,25 @@ await (async () => {
   const add = (p, c) => { c.parentElement = p; p.children.push(c); return c; };
   const mkMark = (srcText) => new Function('getComputedStyle', `
     let _hiddenParentCount = 0;
+    const blockedAttr = ${JSON.stringify(srcText.includes('data-serhl-blocked') ? 'data-serhl-blocked' : 'data-serh-blocked')};
     function resolvePageDef() { return { grid: { anchor: 'grid', items: ['div.isv-r, div.ivg-i'] } }; }
     ${extractFn(srcText, 'getGridLeaves')}
     ${extractFn(srcText, 'gridLeafBlocked')}
     ${extractFn(srcText, 'hideGridCell')}
     ${extractFn(srcText, 'markResultGridSlot')}
+    markResultGridSlot.blockedAttr = blockedAttr;
     return markResultGridSlot;
   `)((e) => ({ display: e.grid ? 'grid' : '' }));
   const selfCase = (mark) => {
     const body = mkEl('BODY', ''); const rcnt = add(body, mkEl('DIV', 'rcnt')); rcnt.grid = true;
     const center = add(rcnt, mkEl('DIV', 'center_col')); const grid = add(center, mkEl('DIV', 'rso')); grid.grid = true;
-    const tile = add(grid, mkEl('div', 'isv-r')); tile.style.display = 'none'; tile.setAttribute('data-is-blocked', 'true');
+    const tile = add(grid, mkEl('div', 'isv-r')); tile.style.display = 'none'; tile.setAttribute(mark.blockedAttr, 'true');
     mark(tile, 'google'); return { center, grid };
   };
   const wrapCase = (mark, withVisible) => {
     const body = mkEl('BODY', ''); const rcnt = add(body, mkEl('DIV', 'rcnt')); rcnt.grid = true;
     const center = add(rcnt, mkEl('DIV', 'center_col')); const grid = add(center, mkEl('DIV', 'rso')); grid.grid = true;
-    const wrap = add(grid, mkEl('DIV', 'wrap')); const t1 = add(wrap, mkEl('div', 'isv-r')); t1.style.display = 'none'; t1.setAttribute('data-is-blocked', 'true');
+    const wrap = add(grid, mkEl('DIV', 'wrap')); const t1 = add(wrap, mkEl('div', 'isv-r')); t1.style.display = 'none'; t1.setAttribute(mark.blockedAttr, 'true');
     if (withVisible) add(wrap, mkEl('div', 'isv-r'));
     mark(t1, 'google'); return { center, wrap };
   };
@@ -1069,7 +1195,7 @@ await (async () => {
       let showHiddenResults = ${!!showHidden};
       let _hiddenParentCount = 0;
       function blockedShown() { return showHiddenResults; }
-      const _hrefUrlCache = new WeakMap(), _resultContentCache = new WeakMap(), _resultRetryCounts = new WeakMap();
+      const _hrefUrlCache = new WeakMap(), _resultContentCache = new WeakMap(), _resultRetryCounts = new WeakMap(), _resultMatchMeta = new WeakMap();
       const map_resultExtraElements = new WeakMap();
       function getResultExtraElements() { return []; }
       ${extractFn(s, 'saveOriginalDisplay')}
@@ -1086,6 +1212,7 @@ await (async () => {
       ${extractFn(s, 'restoreAllHiddenParents')}
       ${extractFn(s, 'reconcileHiddenParents')}
       ${extractFn(s, 'clearMatchedData')}
+      ${extractFn(s, 'clearResultMatchMeta')}
       ${extractFn(s, 'removeMatchedRuleLabel')}
       ${extractFn(s, 'restoreResultExtraElements')}
       ${extractFn(s, 'restoreResultCollapse')}
@@ -1094,7 +1221,7 @@ await (async () => {
     `)(root);
     return { root, fns };
   }
-  const blockEl = (fns, el) => { fns.saveOriginalDisplay(el); el.style.display = 'none'; el.setAttribute('data-is-blocked', 'true'); };
+  const blockEl = (fns, el, attr = 'data-serh-blocked') => { fns.saveOriginalDisplay(el); el.style.display = 'none'; el.setAttribute(attr, 'true'); };
   {
     const { root, fns } = makeParentEnv(false);
     const P = makeTreeEl('div', 'MjjYud', root);
@@ -1127,7 +1254,7 @@ await (async () => {
     blockEl(fns, iuscp); blockEl(fns, imgpt);
     li.style.display = 'none'; li.setAttribute('data-serh-grid-item-hidden', 'true');
     fns.resetResultStyles(iuscp);
-    const restore = li.style.display === '' && !li.hasAttribute('data-serh-grid-item-hidden') && iuscp.style.display === '' && iuscp.getAttribute('data-is-blocked') === null;
+    const restore = li.style.display === '' && !li.hasAttribute('data-serh-grid-item-hidden') && iuscp.style.display === '' && iuscp.getAttribute('data-serh-blocked') === null;
     const { root: root2, fns: fns2 } = makeParentEnv(false);
     const li2 = makeTreeEl('li', '', root2);
     const iuscp2 = makeTreeEl('div', 'iuscp', li2);
@@ -1138,7 +1265,7 @@ await (async () => {
     const mainKeep = li2.style.display === 'none' && li2.getAttribute('data-serh-grid-item-hidden') === 'true';
     const lite = makeParentEnv(false, readRepoFile('Lite.user.js'));
     const liteLi = makeTreeEl('li', '', lite.root); const liteIuscp = makeTreeEl('div', 'iuscp', liteLi); const liteImgpt = makeTreeEl('div', 'imgpt', liteIuscp);
-    makeTreeEl('a', 'iusc', liteImgpt); blockEl(lite.fns, liteIuscp); lite.fns.hideGridCell(liteLi, 'data-serhl-grid-item-hidden');
+    makeTreeEl('a', 'iusc', liteImgpt); blockEl(lite.fns, liteIuscp, 'data-serhl-blocked'); lite.fns.hideGridCell(liteLi, 'data-serhl-grid-item-hidden');
     lite.fns.reconcileHiddenParents();
     check('选择器-072: bing图片li槽位解除屏蔽后经closest标记恢复且内层imgpt无标记祖先已屏蔽时不恢复空槽位(主/Lite)', restore && mainKeep && liteLi.style.display === 'none' && liteLi.getAttribute('data-serhl-grid-item-hidden') === 'true');
   }
@@ -1521,6 +1648,7 @@ return { parseSelectorText, validateUserSelectors, pruneUserSelectors, SELECTORS
       let _engineSiteSetup = false; let _domObserver = null; let _observedBody = null; let _hiddenParentCount = 0; let _observedSelector = '';
       let _searchForm = null; let _searchFormHandler = null; let _urlChangeHandler = null;
       function bindSearchForm() {} function syncBodyBindings() {} function applyDarkModeClass() {} function applyCollapseMode() {}
+      function ensureConfigLoaded() {}
       let _hrefUrlCache = new WeakMap(); const _hrefChangedContainers = new Set();
       const _contentChangedContainers = new Set(); let _resultContentCache = new WeakMap();
       let _resultRetryCounts = new WeakMap(); let showHiddenResults = false; let forceReprocessBatchId = 0;
@@ -1576,7 +1704,7 @@ return { parseSelectorText, validateUserSelectors, pruneUserSelectors, SELECTORS
 
 // ---- 选择器-085: 等长正文变化仍按完整签名重处理 ----
 {
-  function makeContentFlushEnv(fnSrcText = src, hasAttr = () => true) {
+  function makeContentFlushEnv(fnSrcText = src, hasAttr = (name) => name === 'data-serh-processed' || name === 'data-serh-retry-exhausted') {
     const calls = { reprocess: 0, status: 0, scan: 0, raf: 0, timeouts: [] };
     const container = { isConnected: true, sig: 'new-sig', hasAttribute: hasAttr, closest: () => container };
     let moCb = null;
@@ -1586,6 +1714,7 @@ return { parseSelectorText, validateUserSelectors, pruneUserSelectors, SELECTORS
       let _engineSiteSetup = false; let _domObserver = null; let _observedBody = null; let _hiddenParentCount = 0; let _observedSelector = '';
       let _searchForm = null; let _searchFormHandler = null; let _urlChangeHandler = null;
       function bindSearchForm() {} function syncBodyBindings() {} function applyDarkModeClass() {} function applyCollapseMode() {}
+      function ensureConfigLoaded() {}
       let _hrefUrlCache = new WeakMap(); const _hrefChangedContainers = new Set();
       const _contentChangedContainers = new Set(); let _resultContentCache = new WeakMap();
       let _resultRetryCounts = new WeakMap(); let showHiddenResults = false; let forceReprocessBatchId = 0;
@@ -1660,7 +1789,8 @@ return { parseSelectorText, validateUserSelectors, pruneUserSelectors, SELECTORS
   for (const [label, s] of [['主版', src], ['Lite', liteSrc]]) {
     const fns = mkYx(s);
     const li = { children: [], style: { display: '' }, attrs: {}, setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k] || null; }, hasAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k); }, removeAttribute(k) { delete this.attrs[k]; } };
-    const organic = { matches: (sel) => sel === 'div.Organic', style: { display: 'none' }, attrs: { 'data-is-blocked': 'true' }, getAttribute(k) { return this.attrs[k] || null; }, setAttribute() {} };
+    const blockedAttr = s === liteSrc ? 'data-serhl-blocked' : 'data-serh-blocked';
+    const organic = { matches: (sel) => sel === 'div.Organic', style: { display: 'none' }, attrs: { [blockedAttr]: 'true' }, getAttribute(k) { return this.attrs[k] || null; }, setAttribute() {} };
     const ad = { matches: (sel) => sel !== 'div.Organic', style: { display: 'block' }, attrs: {}, getAttribute(k) { return this.attrs[k] || null; }, setAttribute() {} };
     li.children.push(organic, ad);
     fns.hideParentIfNoVisibleSiblings(li, fns.yandexResultBlocks(li), 'data-blocker-yandex-parent');
@@ -1715,11 +1845,12 @@ return { parseSelectorText, validateUserSelectors, pruneUserSelectors, SELECTORS
   const liteStart = liteSrc.indexOf('const SELECTORS = {'); const liteOpen = liteSrc.indexOf('{', liteStart);
   const all = [eval(`(${getSelectorsObjectText()})`), eval(`(${liteSrc.slice(liteOpen, extractObjectLiteral(liteSrc, liteOpen) + 1)})`), eval(`({${stripLeadingYamlFrontmatter(readRepoFile('Selectors.js'))}})`)]; const ok = (s) => {
     const ids = Object.keys(s).filter((id) => s[id] && s[id].pages && s[id].pages.images);
-    return ids.length >= 8 && ids.every((id) => s[id].pages.images.button === false) && s.google.button.exclude.includes('#hdtb') && s.google.excludeRegex instanceof RegExp && s.google.excludeRegex.test('https://www.google.com/maps') && !s.google.excludeRegex.test('https://www.google.com/search?q=x') && s.bing.command.link.redirects[0].params[0] === 'u' && s.yahoo.command.link.redirects[0].params.includes('dest') && s.toutiao.command.link.redirects[0].codec === 'url';
+    return ids.length >= 8 && ids.every((id) => s[id].pages.images.button === false) && s.google.button.exclude.includes('#hdtb') && s.google.button.require.includes('div[role="heading"]') && s.google.excludeRegex instanceof RegExp && s.google.excludeRegex.test('https://www.google.com/maps') && !s.google.excludeRegex.test('https://www.google.com/search?q=x') && s.bing.command.link.redirects[0].params[0] === 'u' && s.yahoo.command.link.redirects[0].params.includes('dest') && s.toutiao.command.link.redirects[0].codec === 'url';
   };
   check('选择器-093: 主版/Lite/Selectors.js 按钮排除与重定向参数同步', all.every(ok));
 }
 // 修复留档: Yahoo/Startpage/Yandex分类按真实页面更新 含Yandex资讯跳转Dzen与Google资讯/搜狗摘要
+// 修复留档: Google手机结果无h3标题一键屏蔽按钮require须接受div[role="heading"]
 {
   const mainSel = eval(`(${getSelectorsObjectText()})`);
   const liteSrc = readRepoFile('Lite.user.js');
@@ -1733,11 +1864,11 @@ return { parseSelectorText, validateUserSelectors, pruneUserSelectors, SELECTORS
 {
   const liteSrc = readRepoFile('Lite.user.js');
   const fakeEl = () => { const attrs = new Map(); const classes = new Set(); return { style: { display: 'flex', position: '', outline: '', outlineOffset: '' }, classes, classList: { remove: (c) => classes.delete(c), add: (c) => classes.add(c) }, getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null), setAttribute: (k, v) => attrs.set(k, String(v)), removeAttribute: (k) => attrs.delete(k), hasAttribute: (k) => attrs.has(k), closest: () => null, querySelector: () => null }; };
-  const stubs = 'const restoreResultExtraElements=()=>{};const restoreResultCollapse=()=>{};const _hrefUrlCache={delete(){}};const _resultContentCache={delete(){}};const _resultRetryCounts={delete(){}};const _peekUrlCache={delete(){}};const removeMatchedRuleLabel=()=>{};let _hiddenParentCount=0;let showHiddenResults=true;const currentConfig={collapseMode:false};';
+  const stubs = 'const _resultMatchMeta=new WeakMap();function clearResultMatchMeta(r){_resultMatchMeta.delete(r);}const restoreResultExtraElements=()=>{};const restoreResultCollapse=()=>{};const _hrefUrlCache={delete(){}};const _resultContentCache={delete(){}};const _resultRetryCounts={delete(){}};const _peekUrlCache={delete(){}};const removeMatchedRuleLabel=()=>{};let _hiddenParentCount=0;let showHiddenResults=true;const currentConfig={collapseMode:false};';
   const api = new Function(stubs + extractFn(liteSrc, 'clearMatchedData') + '\n' + extractFn(liteSrc, 'saveOriginalDisplay') + '\n' + extractFn(liteSrc, 'restoreOriginalDisplay') + '\n' + extractFn(liteSrc, 'resetResultStyles') + '\n' + extractFn(liteSrc, 'visibleUnblocked') + '\n' + extractFn(liteSrc, 'blockedShown') + '\n' + extractFn(liteSrc, 'hideParentIfNoVisibleSiblings') + '\n' + extractFn(liteSrc, 'restoreParentDisplay') + '\nreturn { save: saveOriginalDisplay, reset: resetResultStyles, hide: hideParentIfNoVisibleSiblings, restore: restoreParentDisplay };')();
   const result = fakeEl(); api.save(result); result.classList.add('serhl-blocked-visible'); result.classList.add('serhl-blocked-collapsed'); result.style.display = 'none'; api.reset(result);
   const resetOk = result.style.display === 'flex' && !result.classes.has('serhl-blocked-visible') && !result.classes.has('serhl-blocked-collapsed') && !result.hasAttribute('data-serhl-orig-display');
-  const parent = fakeEl(); parent.style.display = 'grid'; const kids = [fakeEl(), fakeEl()]; kids.forEach((k) => k.setAttribute('data-is-blocked', 'true')); api.hide(parent, kids, 'data-serh-group-hidden'); api.restore(parent);
+  const parent = fakeEl(); parent.style.display = 'grid'; const kids = [fakeEl(), fakeEl()]; kids.forEach((k) => k.setAttribute('data-serhl-blocked', 'true')); api.hide(parent, kids, 'data-serhl-group-hidden'); api.restore(parent);
   check('选择器-094: Lite解除屏蔽恢复原display清serhl类与orig属性且组父容器保存读回还原内联display', resetOk && parent.style.display === 'grid' && !parent.hasAttribute('data-serhl-orig-display'));
 }
 // ---- includeRegex/base64Url/regex大小写/redirect字符串path 移除自动i后的行为 ----
@@ -1794,6 +1925,51 @@ return { parseSelectorText, validateUserSelectors, pruneUserSelectors, SELECTORS
     return { decodeRedirectOnce, hasRedirectSpec, rebuilt: link.redirects[0].path instanceof RegExp };
   `)();
   check('选择器-097: redirect path字符串区分大小写不自动加i且订阅source/flags落库读取侧重建RegExp解链', caseOk && rtApi.rebuilt && rtApi.hasRedirectSpec('https://h.example/jump/?u=https%3A%2F%2Fa.example%2Fb') === true && rtApi.decodeRedirectOnce('https://h.example/jump/?u=https%3A%2F%2Fa.example%2Fb') === 'https://a.example/b');
+}
+{
+  const mainSel = eval(`(${getSelectorsObjectText()})`);
+  const liteSrc = readRepoFile('Lite.user.js');
+  const liteStart = liteSrc.indexOf('const SELECTORS = {'); const liteOpen = liteSrc.indexOf('{', liteStart);
+  const liteSel = eval(`(${liteSrc.slice(liteOpen, extractObjectLiteral(liteSrc, liteOpen) + 1)})`);
+  const upstream = eval(`({${stripLeadingYamlFrontmatter(readRepoFile('Selectors.js'))}})`);
+  const has = (o, s) => JSON.stringify(o).includes(s);
+  const ok = (s) => has(s.bing.pages.news.title, '".title"') && s.google.root.includes(':not(:has(.EyBRub))') && has(s.duckduckgo.snippet, 'h2 + div > span:last-child') && has(s.brave.snippet, '.video-snippet .content') && has(s.brave.snippet, '.inline-qa-answer') && has(s.startpage.title, '.top-square-image .headline a') && has(s.startpage.snippet, '.top-square-image .description') && s.yandex.pages.images.root.startsWith('div.SerpItem') && s.yahoo_japan.pages.images.root === 'div.sw-Thumbnail, .sw-ThumbnailGrid__columnItem:has(a.sw-Thumbnail)' && has(s.yahoo_japan.pages.images.title, '.sw-Thumbnail__title') && has(s.yahoo_japan.pages.images.snippet, '.sw-Thumbnail__domain') && s.yahoo_japan.pages.videos.root === '.Algo, .sw-CardBase:has(a[href]):not(:has(section.sw-ListItem, section.sw-EmbedListItem)), section.sw-ListItem:has(a[href]), section.sw-EmbedListItem' && has(s.yahoo_japan.pages.news.title, 'div:first-child > div:nth-child(2) > div:nth-child(1)') && has(s.yahoo_japan.pages.news.snippet, 'div:first-child > div:nth-child(2) > div:nth-child(2)') && s.so360.root.includes('#mohe-ai_address_agent') && has(s.so360.snippet, '.mh-content') && has(s.so360.snippet, '.soft-info') && s.toutiao.root.includes('.result-content:has(') && s.quark.root === 'div.qk-card:has(.qk-title a[href])';
+  check('选择器-110: 移动/桌面真实页校验后的Bing/Google/DDG/Brave/Startpage/Yandex/Yahoo日本/360/Toutiao/Quark选择器三端同步', [mainSel, liteSel, upstream].every(ok));
+}
+// 修复留档: 真实页补全Bing新卡摘要/Google手机视频vG22wb/Startpage资讯摘要与clev/Brave cite/Sogou data-pull-qb/Yahoo新旧布局/Yahoo日本移动视频
+{
+  const mainSel = eval(`(${getSelectorsObjectText()})`);
+  const liteSrc = readRepoFile('Lite.user.js');
+  const liteStart = liteSrc.indexOf('const SELECTORS = {'); const liteOpen = liteSrc.indexOf('{', liteStart);
+  const liteSel = eval(`(${liteSrc.slice(liteOpen, extractObjectLiteral(liteSrc, liteOpen) + 1)})`);
+  const upstream = eval(`({${stripLeadingYamlFrontmatter(readRepoFile('Selectors.js'))}})`);
+  const has = (o, s) => JSON.stringify(o).includes(s);
+  const findCmd = (cmd, type, sel) => { if (!Array.isArray(cmd)) return false; if (cmd[0] === type && (sel === undefined || cmd[1] === sel)) return true; return cmd.some((x) => Array.isArray(x) && findCmd(x, type, sel)); };
+  const ok = (s) => has(s.bing.snippet, '.b_caption .acf-link__label') && has(s.bing.snippet, 'acf-text') && s.google.pages.videos.root.includes('div.vG22wb') && has(s.google.pages.videos.root, ':not(:has(div.PmEWq, div.vG22wb))') && s.brave.url[0] === 'or' && has(s.brave.url, 'a.deep-link[href]') && findCmd(s.brave.url, 'text', 'cite') && s.startpage.url[1].filter((x) => x[0] === 'regexExclude').length === 6 && findCmd(s.startpage.url, 'text', '.display-url, .wgl-display-url, .result-url-container') && has(s.startpage.pages.news.snippet, '.news-article-snippet') && s.yahoo.pages.images.url[1][0][1] === 'data-referenceurl' && s.yahoo.pages.images.url[1][1][1] === 'data-origurl' && has(s.yahoo.pages.images.snippet, '.tile-domain') && s.yahoo.pages.videos.includeRegex.test('https://search.yahoo.com/video/search?p=python') && s.yahoo.pages.videos.url[1][0][1] === 'data-referenceurl' && s.yahoo_japan.pages.videos.root.includes('section.sw-EmbedListItem') && has(s.yahoo_japan.pages.videos.url, 'button[data-cl-params]') && has(s.yahoo_japan.pages.videos.title, '.sw-EmbedListItem__title') && has(s.yahoo_japan.pages.videos.snippet, '.sw-EmbedListItem__cite') && has(s.sogou.url, 'data-pull-qb') && has(s.sogou.url, 'data-pull-qb-fail');
+  check('选择器-111: 真实页补全Bing摘要/Google手机视频/Startpage摘要与clev/Brave cite/Sogou data-pull-qb/Yahoo新旧布局/Yahoo日本移动视频三端同步', [mainSel, liteSel, upstream].every(ok));
+}
+// 修复留档: getCleanUrl的directScope需要合成链接支持closest且直取属性不得用引擎站内地址覆盖已解析的外部链接
+{
+  const mkApi = (text) => new Function(`
+    var _redirectSpecsCache = new Map(); const currentConfig = { removeRedirects: true };
+    function redirectsEnabled() { return true; }
+    function getSelectors() { return {}; }
+    function getSearchEngine() { return ''; }
+    function isEngineHost(engine, host) { return /(^|\\.)(sogou|so)\\.com$/i.test(String(host || '')); }
+    function resolvePageDef(engine) { return { link: { directAttrs: ['data-mdurl', 'data-url', 'linkurl'], directScope: '.res-list, .vrwrap, .reactResult', directProtocol: 'https' } }; }
+    ${text.match(/const REDIRECT_CODECS = \{[\s\S]*?\n  \};/)[0].replace('const REDIRECT_CODECS', 'var REDIRECT_CODECS')}
+    ${['tryUrl', 'decodeRedirectTarget', 'decodeBase64UrlTarget', 'cmdB64Text', 'getRedirectSpecs', 'decodeRedirectOnce', 'unwrapRedirectUrl', 'getCleanUrl', 'makeResultLink'].map((n) => extractFn(text, n)).join('\n')}
+    return { getCleanUrl, makeResultLink };
+  `)();
+  const mkBox = (queryAttrs) => { const box = { closest: (sel) => (sel.includes('.res-list') ? box : null), querySelector: (sel) => { for (const k of Object.keys(queryAttrs)) if (sel.includes('[' + k + ']')) return { getAttribute: (n) => queryAttrs[n] || null }; return null; }, getAttribute: () => null }; return box; };
+  const ok = (text) => {
+    const api = mkApi(text);
+    const soLink = api.makeResultLink(mkBox({ 'data-mdurl': 'https://softdl6.360tpcdn.com/pysetup.exe' }), 'https://www.so.com/s?q=python&ob_ext=1');
+    const sgKeep = api.getCleanUrl(api.makeResultLink(mkBox({ 'data-url': 'http://www.sogou.com/?vrid=70400701' }), 'http://dd2.myapp.com/pysetup.exe'), 'sogou');
+    const sgAttr = api.getCleanUrl(api.makeResultLink(mkBox({ linkurl: 'http://www.python.org/' }), 'https://www.sogou.com/link?url=abc'), 'sogou');
+    return typeof soLink.closest === 'function' && api.getCleanUrl(soLink, 'so360') === 'https://softdl6.360tpcdn.com/pysetup.exe' && sgKeep === 'http://dd2.myapp.com/pysetup.exe' && sgAttr === 'http://www.python.org/';
+  };
+  check('选择器-112: So360下载卡directScope经合成链接closest取到data-mdurl且Sogou站内data-url不覆盖外部直链(主版+Lite)', ok(src) && ok(readRepoFile('Lite.user.js')));
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

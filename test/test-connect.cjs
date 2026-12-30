@@ -645,6 +645,21 @@ const syncCfg = { url: 'https://dav.example.com/dav/', username: '', password: '
   const offset = await getOffset();
   assert('授时-003: 刷新后复用持久化授时缓存且不发请求', offset === 5000 && state.calls === 0);
 }
+{
+  const state = { calls: 0, loaded: 0 };
+  const getOffset = new Function('state', `
+    var currentConfig = { timeCalibration: true };
+    function ensureConfigLoaded() { state.loaded++; currentConfig = { timeCalibration: false }; }
+    ${netTimePrelude}
+    async function gmRequest() { state.calls++; throw new Error('unexpected network'); }
+    ${extractFn(src, 'firstSuccess')}
+    ${extractFn(src, 'queryNetworkTimeEndpoint')}
+    ${extractFn(src, 'getNetworkTimeOffset')}
+    return getNetworkTimeOffset;
+  `)(state);
+  const offset = await getOffset();
+  assert('授时-007: 校准关但配置尚未加载时先加载配置且不自动请求授时点', offset === null && state.loaded === 1 && state.calls === 0, state);
+}
 
 // 修复留档: 同步时间基准统一为WebDAV Date头(getTrustedNow缓存dav时钟offset), 仅Date头与缓存均不可得才回退本地钟
 {

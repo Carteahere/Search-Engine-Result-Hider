@@ -52,6 +52,7 @@ const ALL_FNS = [
   'findIfOccurrences', 'stripIfConditions', 'extractIfConditions', 'evaluateCondition', 'absorbStandaloneExpr',
   'parseRuleWithConditions', 'validateCondition', 'analyzeRule', 'validateRule', 'checkDynamicConditions',
   'getSubdomainLevels', 'matchDomainEntryType', 'isLocalEntry', 'checkRuleMatchOptimized', 'hasBareRegexSlash',
+  'findYamlFrontmatterRange',
 ].map((n) => extractFn(src, n));
 const makeEnv = () => new Function(
   constsStr + '\n' + langTexts + '\n' + ALL_FNS.join('\n') + `
