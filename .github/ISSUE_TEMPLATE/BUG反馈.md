@@ -1,5 +1,5 @@
 ---
-name: 报告模板
+name: BUG反馈
 about: 不一定能完美解决
 title: [BUG]
 ---
