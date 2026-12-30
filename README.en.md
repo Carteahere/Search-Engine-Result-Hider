@@ -60,6 +60,7 @@ Lite Version: [Lite](https://raw.githubusercontent.com/Carteahere/Search-Engine-
 1. Rule priority: Local whitelist > Local blacklist > Subscription whitelist > Subscription blacklist
 2. ⬆️/⬇️ function: jump to the previous/next comment line, on the first line or the first comment line ⬆️ jumps to the last line, comment lines cannot be repeated, otherwise the content under the same comment line will be merged during synchronization.
 3. To avoid cross-page data conflicts, do not open the panel to edit rules in multiple tabs at the same time, pause sync when opening the panel.
+4. Personally maintained blocking rules [rules.txt](https://raw.githubusercontent.com/Carteahere/Search-Engine-Result-Hider/main/Other/rules.txt)
 
 ## Docs
 

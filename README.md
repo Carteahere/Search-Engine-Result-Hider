@@ -60,6 +60,7 @@ Bing、Google、Google Scholar、DuckDuckGo(&lite)、Yandex、Brave、Ecosia、S
 1. 规则优先级：本地白名单 > 本地黑名单 > 订阅白名单 > 订阅黑名单
 2. ⬆️/⬇️功能：跳转到上一个/下一个注释行，在第一行或第一个注释行时⬆️会跳到最后一行，注释行不可重复否则同步时会合并同注释行下内容
 3. 为避免跨页数据冲突，请勿在多个标签页同时打开面板编辑规则，打开面板时暂停同步
+4. 个人维护规则 [rules.txt](https://raw.githubusercontent.com/Carteahere/Search-Engine-Result-Hider/main/Other/rules.txt)
 
 ## 文档
 
