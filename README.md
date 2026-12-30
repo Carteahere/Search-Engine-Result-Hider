@@ -71,4 +71,5 @@ WebDAV同步、规则/引擎订阅、一键屏蔽等见 [功能说明](Infomatio
 
 <img width="400" height="250" alt="01" src="https://github.com/user-attachments/assets/a8297817-1856-434e-a329-b98adbfbad91" />
 <br/>
-<img width="250" height="85" alt="02" src="https://github.com/user-attachments/assets/b5eb4eac-9bc5-44a4-a0eb-a38076c35e4d" />
+<img width="250" height="105" alt="02" src="https://github.com/user-attachments/assets/ec447bb6-0d80-4f1d-9dd7-5edd16a699fe" />
+
