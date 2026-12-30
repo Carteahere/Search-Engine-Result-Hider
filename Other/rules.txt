@@ -1,6 +1,6 @@
 ---
 title: 推荐规则
-date: 2026-11-30
+date: 2026-12-31
 note: 可能误杀 仅供参考
 ---
 # 正则
@@ -25,6 +25,7 @@ title/.*来到了没有知识存在的荒原.*/
 title/.*知乎.*有问题,就会有答案.*/
 title/.*知乎.*有问题，就会有答案.*/
 title/.*笔趣阁.*/
+title/.*萌玩ACG.*/i
 title/.*黑料社.*/
 title/^(?=.*app)(?=.*(?:体育|娱乐|彩票)).*/i
 title/^(?=.*clash)(?=.*(?:官|中文|教程)).*/i
@@ -269,6 +270,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.19yxw.com/*
 *://*.1lou.me/*
 *://*.2109.top/*
+*://*.2265.com/*
 *://*.233leyuan.com/*
 *://*.289.com/*
 *://*.28hse.com/*
@@ -278,11 +280,15 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.32r.com/*
 *://*.333ttt.com/*
 *://*.360game.360.cn/*
+*://*.360quyou.com/*
 *://*.3673.com/*
+*://*.3733.com/*
 *://*.37uu.cn/*
 *://*.3d66.com/*
+*://*.3dwhere.com/*
 *://*.3h3.com/*
 *://*.44mmd.com/*
+*://*.4k3dyptt.com/*
 *://*.4kgou.com/*
 *://*.500px.com.cn/*
 *://*.51chiguaw.net.cn/*
@@ -300,6 +306,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.7723.cn/*
 *://*.7724.com/*
 *://*.7chaowan.com/*
+*://*.7po.com/*
 *://*.7xz.com/*
 *://*.7yuki.com/*
 *://*.80aj.com/*
@@ -309,6 +316,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.92read.com/*
 *://*.92sucai.com/*
 *://*.92zl.cn/*
+*://*.9527acg.ca/*
 *://*.962.net/*
 *://*.9663.com/*
 *://*.9dish.com/*
@@ -317,7 +325,9 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.9ok.com/*
 *://*.a.4399.cn/*
 *://*.a8h.net/*
+*://*.aaaagame.cn/*
 *://*.abbreviationfinder.org/*
+*://*.acgatm.com/*
 *://*.acgknow.info/*
 *://*.aciyuan.com/*
 *://*.adatai.com/*
@@ -325,6 +335,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.ai345.info/*
 *://*.aigamewang.com/*
 *://*.aigei.com/*
+*://*.aipanso.com/*
 *://*.aiqicha.baidu.com/*
 *://*.aishare.jizhiku.net/*
 *://*.aitaa.cn/*
@@ -343,6 +354,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.antiquefarmhouse.com/*
 *://*.apkcombo.com/*
 *://*.apkzu.com/*
+*://*.app.3dmgame.com/*
 *://*.app.mi.com/*
 *://*.app.sharess.cn/*
 *://*.app.zol.com.cn/*
@@ -359,6 +371,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.baike.lanbia.net/*
 *://*.baishuwu.org/*
 *://*.baixiaotangtop.com/*
+*://*.baiyefee.com/*
 *://*.baobeiy.com/*
 *://*.bbs.hdmovie.cc/*
 *://*.bbs.ijingyi.com/*
@@ -395,8 +408,10 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.chaoyirl.com/*
 *://*.charmydecor.com/*
 *://*.chatgpt666.cn/*
+*://*.chenfengwl.com/*
 *://*.chigualive.com.cn/*
 *://*.chinajournal.news/*
+*://*.chinesebible.org.hk/*
 *://*.chooseai.net/*
 *://*.chunman4.com/*
 *://*.chuzhou.cn/*
@@ -417,6 +432,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.cn-siguavideo.com.cn/*
 *://*.cn.linux-console.net/*
 *://*.cn.linux-terminal.com/*
+*://*.cnillusion.com/*
 *://*.cnkiok.com/*
 *://*.cns-yihao.cn/*
 *://*.cnxds.com/*
@@ -433,6 +449,8 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.crifan.com/*
 *://*.crsky.com/*
 *://*.csai.cn/*
+*://*.csdn-w.com.cn/*
+*://*.csdn.hi.cn/*
 *://*.cubemaster.com.cn/*
 *://*.dailiantong.com/*
 *://*.dancihu.com/*
@@ -448,6 +466,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.diyiyou.com/*
 *://*.dlandroid.com/*
 *://*.dnfziliao.com/*
+*://*.dnkb.com.cn/*
 *://*.doc360.baidu.com/*
 *://*.doc361.com/*
 *://*.doc88.com/*
@@ -463,6 +482,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.downxia.com/*
 *://*.doyo.cn/*
 *://*.dreamstime.com/*
+*://*.drive.mikiacg.org/*
 *://*.droidinformer.org/*
 *://*.ds.163.com/*
 *://*.dsxue.com/*
@@ -493,6 +513,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.fengba.net/*
 *://*.filmhuangguoai.com.cn/*
 *://*.findprice.com.tw/*
+*://*.fishersama.com/*
 *://*.fisioterapistafilipporossi.it/*
 *://*.fjildbiology.nl/*
 *://*.flysheep6.com/*
@@ -504,6 +525,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.freecodecamp.org/*
 *://*.front-bbin.cn/*
 *://*.fuliba2023.net/*
+*://*.fulibl.net/*
 *://*.fxxz.com/*
 *://*.g.pconline.com.cn/*
 *://*.g9.baidu.com/*
@@ -517,6 +539,8 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.gamepp.com/*
 *://*.gamer520.com/*
 *://*.gamesauce.cn/*
+*://*.gameyj.com/*
+*://*.gamezs.xunlei.com/*
 *://*.gaokao.cn/*
 *://*.gca.hk/*
 *://*.gdedu123.com/*
@@ -534,6 +558,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.golue.com/*
 *://*.grand-screen.com/*
 *://*.groupyun.com/*
+*://*.guangyuanol.cn/*
 *://*.guanjia.qq.com/*
 *://*.guiyangtax.com/*
 *://*.gxwanfang.com/*
@@ -544,6 +569,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.hangge.com/*
 *://*.haodou.com/*
 *://*.haozhuangji.com/*
+*://*.hd.club.tw/*
 *://*.hdduck.com/*
 *://*.hdleg.com/*
 *://*.health.baidu.com/*
@@ -560,13 +586,17 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.hncj.com/*
 *://*.home.miot-spec.com/*
 *://*.hongxiu.com/*
+*://*.hoyolab.com/*
 *://*.htumeng.com/*
 *://*.hubeilong.com/*
+*://*.huiboen.com/*
+*://*.huidetie.com/*
 *://*.huntscreens.com/*
 *://*.huoche.checi.cn/*
 *://*.hushuge.com/*
 *://*.hx573.com/*
 *://*.hznet.tv/*
+*://*.iavlife.com/*
 *://*.icode.best/*
 *://*.id.tradingview.com/*
 *://*.iefans.net/*
@@ -581,6 +611,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.ipapers.net/*
 *://*.ipdodo.com/*
 *://*.is96.com/*
+*://*.isheishe.com/*
 *://*.it699.cn/*
 *://*.itsacg.com/*
 *://*.iyanbao.com/*
@@ -605,12 +636,14 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.jsqmd.com/*
 *://*.justwatch.com/*
 *://*.jysafe.cn/*
+*://*.jyshare.com/*
 *://*.k73.com/*
 *://*.kalet.cn/*
 *://*.kanpinduo.com/*
 *://*.kd.cn/*
 *://*.kerrynotes.com/*
 *://*.kittysb.pro/*
+*://*.kknews.cc/*
 *://*.kkx.net/*
 *://*.klgeek.com/*
 *://*.knowcat.cn/*
@@ -669,6 +702,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.m.xitieba.com/*
 *://*.m.xyzs.com/*
 *://*.m.zb8.com/*
+*://*.madopic.thus.chat/*
 *://*.madouchuanmei.net.cn/*
 *://*.maifenpingtai.com.cn/*
 *://*.mall.jd.com/*
@@ -676,9 +710,12 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.manjuchang.com/*
 *://*.manualzz.com/*
 *://*.manxiaozhan.com/*
+*://*.markdowntoimage.com/*
+*://*.markyx.cc/*
 *://*.mayflyyx.com/*
 *://*.mcn7.com/*
 *://*.mcschematic.top/*
+*://*.md2img.jerryli.de/*
 *://*.medium.com/*
 *://*.meishijr.com/*
 *://*.mengtuji.com/*
@@ -694,6 +731,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.mini4k.com/*
 *://*.mini4k.net/*
 *://*.mir.17173fu.com.cn/*
+*://*.mmyx.cc/*
 *://*.mobile.phoneky.com/*
 *://*.mobile.yangkeduo.com/*
 *://*.modernchinastudies.org/*
@@ -708,6 +746,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.msn.com/zh-cn/*
 *://*.my.oschina.net/*
 *://*.mydigit.cn/*
+*://*.mydown.com/*
 *://*.myouhua.com/*
 *://*.n0099.com/*
 *://*.newgame.17173.com/*
@@ -724,6 +763,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.nte.iwplay.com.tw/*
 *://*.ntegamehub.com/*
 *://*.nteguide.com/*
+*://*.nthcctx.com/*
 *://*.nwgw.taojindi.com/*
 *://*.oakwrench.com/*
 *://*.okemu.com/*
@@ -752,6 +792,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.peterrabbit-shop.jp/*
 *://*.pexels.com/*
 *://*.phone.yandex.com.tr/*
+*://*.pictech.cc/*
 *://*.pikpak.me/*
 *://*.pincai.com/*
 *://*.pincong.rocks/*
@@ -759,7 +800,10 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.ping0.cc/*
 *://*.ping0.co/*
 *://*.pipimanhua.com/*
+*://*.piwanjia.com/*
 *://*.pixabay.com/*
+*://*.playdanji.com/*
+*://*.poligonocampoalto.es/*
 *://*.poloapi.com/*
 *://*.price.com.hk/*
 *://*.pricerite.com.hk/*
@@ -798,11 +842,14 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.sechub.in/*
 *://*.secure.mydown.com/*
 *://*.shared-it.com/*
+*://*.shengqishilika.cn/*
+*://*.shengqishilika.net/*
 *://*.shixueshi.cn/*
 *://*.shop.theclub.com.hk/*
 *://*.shopee.vn/*
 *://*.shoulian.org/*
 *://*.shouta.cn/*
+*://*.shouyou.3dmgame.com/*
 *://*.shuajizhijia.net/*
 *://*.simaek.com/*
 *://*.sj.qq.com/*
@@ -824,13 +871,16 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.stxj.net.cn/*
 *://*.sucai999.com/*
 *://*.sudugu.org/*
+*://*.suyxingnas.com/*
 *://*.switch618.com/*
 *://*.swsmile.info/*
 *://*.sygl.17173.com/*
 *://*.syku2.com/*
 *://*.szb.chinalxnet.com/*
+*://*.szhuaizheng.com/*
 *://*.sztg.com.cn/*
 *://*.taaog.com/*
+*://*.tableconvert.com/*
 *://*.tao.hooos.com/*
 *://*.taocili.com/*
 *://*.tataog.com/*
@@ -839,6 +889,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.technical.city/*
 *://*.techpowerup.com/*
 *://*.tgbus.com/*
+*://*.thefap.net/*
 *://*.thefutureperfect.com/*
 *://*.tianqiongfaniya.cc/*
 *://*.tiantiancgnews.com.cn/*
@@ -855,11 +906,13 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.tourismtoyota.jp/*
 *://*.ttcgwsite.com.cn/*
 *://*.ttplus.cn/*
+*://*.tujixiazai.com/*
 *://*.tv.zuoain.wiki/*
 *://*.tw.bid.yahoo.com/*
 *://*.tweetmanager.app/*
 *://*.twpornstars.com/*
 *://*.twstalker.com/*
+*://*.u-tools.cn/*
 *://*.u5book.com/*
 *://*.uc129.com/*
 *://*.ufcn.cn/*
@@ -874,6 +927,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.vip-hlcg.com.cn/*
 *://*.vkxiazai.com/*
 *://*.voachinese.com/*
+*://*.vohratrader.com/*
 *://*.volcengine.com/*
 *://*.vyuan8.com/*
 *://*.wandanji.cc/*
@@ -889,6 +943,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.wdsj2.com/*
 *://*.weixinss.com/*
 *://*.wemod.com/*
+*://*.wendang.xuehi.cn/*
 *://*.wendangwang.com/*
 *://*.wenwen.sogou.com/*
 *://*.wenxuecity.com/*
@@ -897,9 +952,12 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.wikiwand.com/*
 *://*.wilsoncomm.com.hk/*
 *://*.windowsreport.com/*
+*://*.wo.cc/*
 *://*.writehelp.cn/*
 *://*.wwtyrd.com/*
 *://*.www4.fusionmovies.to/*
+*://*.x.com/GFWfrog/*
+*://*.xcyshome.com/*
 *://*.xda.cn/*
 *://*.xfbzk.aihorizondemo.com/*
 *://*.xhjjiedian.com/*
@@ -912,6 +970,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.xiarenzhuxin.com/*
 *://*.xiazai.sogou.com/*
 *://*.xiazai.zol.com.cn/*
+*://*.xin.52pk.com/*
 *://*.xincanshu.com/*
 *://*.xingming.com/*
 *://*.xinhuaedu.cn/*
@@ -919,6 +978,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.xiongdipan.com/*
 *://*.xiurenwang.com.cn/*
 *://*.xizhengw.com/*
+*://*.xjy.me/*
 *://*.xlhs.com/*
 *://*.xmega99.com/*
 *://*.xmodhub.com/*
@@ -978,6 +1038,7 @@ text/.*总的来说.*/ @if(host $= ".zhihu.com")
 *://*.zhuoyueyingxiangli.com/*
 *://*.ziran.huayou.cn/*
 *://*.zixingxinwen.com/*
+*://*.zjcp.cc/*
 *://*.zjgkw.org/*
 *://*.zn50.cc/*
 *://*.zsbaocheng.net/*

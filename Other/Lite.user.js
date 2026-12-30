@@ -3,7 +3,7 @@
 // @name:zh-CN   搜索引擎结果屏蔽器 Lite
 // @name:en      Search Engine Result Hider Lite
 // @namespace    https://github.com/Carteahere
-// @version      9.0.2
+// @version      9.0.3
 // @description        支持正则的搜索结果屏蔽工具。Lite版移除了WebDAV同步/规则订阅/引擎订阅等联网功能。
 // @description:zh-CN  支持正则的搜索结果屏蔽工具。Lite版移除了WebDAV同步/规则订阅/引擎订阅等联网功能。
 // @description:en     A search result blocking tool that supports regular expressions. The Lite version removes networking features including WebDAV Sync / Rule Subscription / Engine Subscription.
@@ -30,16 +30,17 @@
 
   if (window.top !== window.self) return; let preventPanelClose = false, _engineSiteSetup = false, _domObserver = null, _observedBody = null, _observedSelector = '';
   let _searchForm = null, _searchFormHandler = null, _urlChangeHandler = null, _panelCloseHandler = null, _panelPressHandler = null, _panelCloseTimer = null;
-  let _hrefUrlCache = new WeakMap(), _resultContentCache = new WeakMap(), _resultRetryCounts = new WeakMap(), _peekUrlCache = new WeakMap(); const _hrefChangedContainers = new Set(), _contentChangedContainers = new Set();
+  let _hrefUrlCache = new WeakMap(), _resultContentCache = new WeakMap(), _resultRetryCounts = new WeakMap(), _peekUrlCache = new WeakMap(), _resultMatchMeta = new WeakMap(), _blockStatsCounted = new WeakSet(); const _hrefChangedContainers = new Set(), _contentChangedContainers = new Set();
   let _exportPick = { rules: true, engine: false, settings: false }, _exportMenuHandler = null;
 
   const CONFIG_KEY = 'searchfilter_blocker', SELECTORS_KEY = 'searchfilter_selectors', EXPORT_PICK_KEY = 'searchfilter_export_pick';
+  const BLOCK_STATS_KEY = 'searchfilter_block_stats';
   const HL_STATS_REGEX = /^@\d+/;
   const RESULT_RETRY_LIMIT = 3, RESULT_RETRY_DELAY = 200;
   const GRID_HIDE_ATTR = 'data-serhl-grid-item-hidden', GROUP_HIDE_ATTR = 'data-serhl-group-hidden';
   let _hideNamesCache = null;
 
-  const CFG_DEFAULTS = { enabled: true, showBlockBtn: false, blockDomain: false, blockConfirm: true, showMatchedSource: true, showBubble: true, panelCentered: true, bubbleAction: 'openPanel', uiScale: 'l', darkMode: 'system', collapseMode: false, highlightWhitelist: false, removeRedirects: true, bracketHighlight: true, language: 'zh-CN' };
+  const CFG_DEFAULTS = { enabled: true, showBlockBtn: false, blockDomain: false, blockConfirm: true, showMatchedSource: true, showBubble: true, panelCentered: true, bubbleAction: 'openPanel', uiScale: 'l', darkMode: 'system', collapseMode: false, highlightWhitelist: false, removeRedirects: true, bracketHighlight: true, language: 'zh-CN', blockStats: true };
   const LITE_SETTING_KEYS = new Set([...Object.keys(CFG_DEFAULTS), 'showCount', 'debug', 'errorDetection', 'highlightColors']);
   const DEFAULT_HIGHLIGHT_COLORS = {1:'#CE2029', 2:'#FF8C00', 3:'#FFD700', 4:'#228B22', 5:'#1E90FF'};
   function getDefaultConfig() {
@@ -64,14 +65,63 @@
     else { const colors = {...DEFAULT_HIGHLIGHT_COLORS}; for (let i = 1; i <= 5; i++) { if (/^#[0-9A-Fa-f]{6}$/.test(String(cfg.highlightColors[i] || ''))) colors[i] = String(cfg.highlightColors[i]).toUpperCase(); } cfg.highlightColors = colors; }
     return cfg;
   }
-  let currentConfig = normalizeConfig(GM_getValue(CONFIG_KEY, getDefaultConfig()));
-  ['searchfilter_rule_tombstones', 'searchfilter_subscription_tombstones', 'searchfilter_rule_added_times'].forEach(k => {
-    if (typeof GM_deleteValue === 'function') GM_deleteValue(k);
-  });
-  if (currentConfig && typeof currentConfig === 'object') {
-    delete currentConfig.tombstones; delete currentConfig.ruleAddedTimes; delete currentConfig.subscriptionTombstones; delete currentConfig.exportConfig;
+  const PREFS_KEY = 'searchfilter_prefs';
+  const PREFS_DEFAULTS = { language: 'zh-CN', darkMode: 'system', uiScale: 'l', collapseMode: false };
+  const PREFS_MIGRATED_KEY = 'searchfilter_prefs_migrated';
+  function loadPrefs() {
+    const out = { ...PREFS_DEFAULTS };
+    try {
+      let raw = GM_getValue(PREFS_KEY, null);
+      const fallback = !raw || typeof raw !== 'object' || Array.isArray(raw);
+      if (fallback && !GM_getValue(PREFS_MIGRATED_KEY, false)) {
+        const stored = GM_getValue(CONFIG_KEY, null);
+        if (stored && typeof stored === 'object' && !Array.isArray(stored)) raw = stored;
+      }
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        for (const k of Object.keys(PREFS_DEFAULTS)) if (raw[k] !== undefined && raw[k] !== null) out[k] = raw[k];
+        if (fallback) { const prefs = {}; for (const k of Object.keys(PREFS_DEFAULTS)) prefs[k] = out[k]; GM_setValue(PREFS_KEY, prefs); }
+      }
+      GM_setValue(PREFS_MIGRATED_KEY, true);
+    } catch (e) {}
+    return out;
   }
+  function savePrefs(cfg) {
+    try {
+      if (!cfg || typeof cfg !== 'object') return;
+      const prefs = {};
+      for (const k of Object.keys(PREFS_DEFAULTS)) if (cfg[k] !== undefined && cfg[k] !== null) prefs[k] = cfg[k];
+      GM_setValue(PREFS_KEY, prefs);
+      GM_setValue(PREFS_MIGRATED_KEY, true);
+    } catch (e) {}
+  }
+  let _configLoaded = false;
+  let currentConfig = Object.assign(getDefaultConfig(), loadPrefs(), { rules: [] });
   let showHiddenResults = false;
+  let _colorSchemeListenerInstalled = false;
+  function installColorSchemeListener() {
+    if (_colorSchemeListenerInstalled || !window.matchMedia) return;
+    try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyDarkModeClass); _colorSchemeListenerInstalled = true; } catch (e) {}
+  }
+  function ensureConfigLoaded() {
+    if (_configLoaded) return currentConfig;
+    _configLoaded = true;
+    const prevLanguage = currentConfig.language;
+    currentConfig = normalizeConfig(GM_getValue(CONFIG_KEY, getDefaultConfig()));
+    ['searchfilter_rule_tombstones', 'searchfilter_subscription_tombstones', 'searchfilter_rule_added_times'].forEach(k => {
+      if (typeof GM_deleteValue === 'function') GM_deleteValue(k);
+    });
+    if (currentConfig && typeof currentConfig === 'object') {
+      delete currentConfig.tombstones; delete currentConfig.ruleAddedTimes; delete currentConfig.subscriptionTombstones; delete currentConfig.exportConfig;
+    }
+    _rulesRevision = 0; _rulesFingerprint = JSON.stringify(currentConfig.rules || []);
+    savePrefs(currentConfig);
+    installColorSchemeListener();
+    try { pruneUserSelectors(); } catch (e) {}
+    try { _selectorStoreSignature = getSelectorStoreSignature(); _configStoreSignature = getConfigStoreSignature(); } catch (e) {}
+    try { exposeDebugApi(); } catch (e) {}
+    if (currentConfig.language !== prevLanguage) { try { registerMenu(); } catch (e) {} }
+    return currentConfig;
+  }
 
   const SELECTORS = {
     bing: {
@@ -79,7 +129,7 @@
       root: 'li.b_algo, div.b_algo',
       url: ['or', [['rejectOpaqueRedirect', ['attribute', 'href', 'a:has(> h2)[href], .b_algoheader a[href], h2 a[href]']], ['normalizeUrl', ['rejectEngineHost', ['regexSubstitute', /^[\s\S]*?((?:[\p{L}\p{N}][\p{L}\p{N}_-]*\.)+\p{L}{2,})[\s\S]*$/u, 'https://$1', ['text', '.b_attribution, .b_algoheader cite, cite']]]], ['attribute', 'href', 'a:has(> h2)[href], .b_algoheader a[href], h2 a[href]']]],
       title: ['or', [['text', 'h2 a'], ['text', 'a h2'], ['text', '.b_title'], ['text', '.mc_vtvc_title'], ['text', 'a.title']]],
-      snippet: ['or', [['text', '.b_caption p'], ['text', '.b_snippet'], ['text', '.b_paractl p'], ['text', '.b_lineclamp2'], ['text', '.mc_vtvc_meta'], ['text', '.snippet']]],
+      snippet: ['or', [['text', '.b_caption p'], ['text', '.b_caption .acf-link__label'], ['text', '.b_snippet'], ['text', '.b_paractl p'], ['text', '.b_lineclamp2'], ['text', '.mc_vtvc_meta'], ['text', '.snippet'], ['text', 'acf-text']]],
       button: { inset: { top: '10px', right: '5px' } },
       command: { link: { redirects: [{ path: /^\/ck\/a/, params: ['u'], codec: 'base64url', stripPrefix: /^a[01]/i }] } },
       pages: {
@@ -101,7 +151,7 @@
           includeRegex: /^https?:\/\/[^/?#]+\/news(?:[/?#]|$)/i,
           root: 'div.news-card, .newscard',
           url: ['or', [['attribute', 'href', 'a.title[href]'], ['attribute', 'data-url', '[data-url]'], ['attribute', 'url', '[url]'], ['attribute', 'href', 'a[href]']]],
-          title: ['text', 'a.title'],
+          title: ['or', [['text', 'a.title'], ['text', '.title']]],
         }
       },
     },
@@ -117,11 +167,11 @@
     google: {
       includeRegex: /^https?:\/\/(?:(?:www|images|video|videos|search|encrypted|m)\.)?google\.(?:[a-z]{2,3}(?:\.[a-z]{2})?|[a-z]{4,})(?::\d+)?\//i,
       excludeRegex: /^https?:\/\/[^/]+\/(?!(?:search|webhp|imghp|videohp)(?:[/?#]|$)|[?#]|$)/i,
-      root: 'div.g, div.MjjYud:not(:has(#m-x-content)):not(:has(span.mgAbYb)):has(a[href])',
+      root: 'div.g, div.MjjYud:not(:has(#m-x-content)):not(:has(span.mgAbYb)):not(:has(.EyBRub)):has(a[href])',
       url: ['or', [['rejectOpaqueRedirect', ['attribute', 'href', 'a[href]']], ['rejectEngineHost', ['regexSubstitute', /^[\s\S]*?((?:[\p{L}\p{N}][\p{L}\p{N}_-]*\.)+\p{L}{2,})[\s\S]*$/u, 'https://$1', ['text', '.lJQCTe, .XVWGNd, .R8BTeb, span.ob9lvb, .eip8Bb']]], ['rejectEngineHost', ['regexSubstitute', /^[\s\S]*?((?:[\p{L}\p{N}][\p{L}\p{N}_-]*\.)+\p{L}{2,})[\s\S]*$/u, 'https://$1', ['text', 'cite']]], ['attribute', 'href', 'a[href]']]],
       title: ['or', [['text', 'h3'], ['text', 'div[role="heading"]'], ['text', '.LC20lb'], ['text', '.DKV0Md'], ['text', '.sXLaOe'], ['text', '.c9DxTc'], ['text', 'a h3']]],
       snippet: ['or', [['text', '.st'], ['text', '.VwiC3b'], ['text', '.s3v9rd'], ['text', '.IsZvec'], ['text', '.lyLwlc'], ['text', '.yXK7lf'], ['text', '.ITZIwc'], ['text', '.n0jPhd']]],
-      button: { scope: '#center_col', require: 'h3', requireSelf: 'g-img, .isv-r, .ivg-i', exclude: 'g-scrolling-carousel, #hdtb, #appbar, #searchform, #top_nav, #extabar, .isv-r, .ivg-i, .image-section, g-img, .is-extra-container' },
+      button: { scope: '#center_col', require: 'h3, div[role="heading"]', requireSelf: 'g-img, .isv-r, .ivg-i', exclude: 'g-scrolling-carousel, #hdtb, #appbar, #searchform, #top_nav, #extabar, .isv-r, .ivg-i, .image-section, g-img, .is-extra-container' },
       command: {
         skip: '.sys_algo_rs, .AlsoTry_M, [data-yga*="sugg"]',
         group: { container: 'div.MjjYud', members: 'div.g, div.tF2Cxc, div.MjjYud' },
@@ -142,7 +192,7 @@
         },
         videos: {
           includeRegex: /^https?:\/\/(?:videos?\.google\.|(?:www\.)?google\.[^/]+\/videohp(?:[/?#]|$))|[?&](?:tbm=(?:vid|vids)|udm=(?:7|vids))(?:&|#|$)/i,
-          root: 'div.PmEWq, div.MjjYud:has(a[href]):not(:has(div.PmEWq))',
+          root: 'div.PmEWq, div.MjjYud:has(a[href]):not(:has(div.PmEWq, div.vG22wb)), div.vG22wb',
           url: ['or', [['attribute', 'data-curl', '[data-curl]'], ['attribute', 'href', 'a[href]']]],
         },
         news: { includeRegex: /[?&](?:tbm=nws|udm=12)(?:&|#|$)/i, root: 'a.aJWbwf, [data-news-cluster-id]', url: ['or', [['attribute', 'href'], ['attribute', 'href', 'a[href]']]] }
@@ -162,7 +212,7 @@
       root: '[data-testid="result"], [data-testid="web-vertical"] li > article, .result, .web-result, .tile',
       url: ['or', [['attribute', 'href'], ['attribute', 'href', 'a[data-testid="result-extras-url-link"]'], ['attribute', 'href', 'a[data-testid="result-title-a"]'], ['attribute', 'href', 'h2 > a'], ['attribute', 'href', '.result__url'], ['attribute', 'href', 'a[href]']]],
       title: ['or', [['text', 'a[data-testid="result-title-a"]'], ['text', '.result__title'], ['text', '.tile__title'], ['text', '.tile--title__title'], ['text', 'h2 a'], ['text', 'a h2'], ['text', 'h2']]],
-      snippet: ['or', [['text', '[data-testid="result-snippet"]'], ['text', '[data-result="snippet"]'], ['text', '.result__snippet']]],
+      snippet: ['or', [['text', '[data-testid="result-snippet"]'], ['text', '[data-result="snippet"]'], ['text', '.result__snippet'], ['text', 'h2 + div > span:last-child']]],
       command: { link: { redirects: [{ path: /^\/l\/?$/, params: ['uddg'], codec: 'url' }] } },
       pages: {
         images: {
@@ -187,7 +237,7 @@
         images: {
           includeRegex: /^https?:\/\/images\.|^https?:\/\/[^/?#]+\/images(?:[/?#]|$)/i,
           button: false,
-          root: '.JustifierRowLayout-Item, div.SerpItem',
+          root: 'div.SerpItem, .JustifierRowLayout-Item:not(:has(div.SerpItem))',
           url: ['or', [['queryParam', 'img_url', ['attribute', 'href', 'a[href*="img_url="]']], ['attribute', 'href', 'a[href]']]],
           title: ['or', [['attribute', 'alt', 'img[alt]'], ['attribute', 'alt', 'img']]],
         },
@@ -209,9 +259,9 @@
     brave: {
       includeRegex: /^https?:\/\/(?:safe\.)?search\.brave\.com(?::\d+)?(?:[/?#]|$)/i,
       root: '.snippet[data-type="web"], .snippet[data-type="news"], .snippet[data-type="videos"], .image-wrapper',
-      url: ['attribute', 'href', 'a[href]'],
+      url: ['or', [['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^\s*([\s\S]*?)\s*$/, '$1', ['regexSubstitute', /\s*›\s*/, '/', ['regexSubstitute', /\s*›\s*/, '/', ['regexSubstitute', /\s*›\s*/, '/', ['text', 'cite']]]]]], ['regexInclude', /^https?:\/\//i, ['attribute', 'href', 'a.deep-link[href]']], ['attribute', 'href', 'a[href]']]],
       title: ['or', [['text', '.title'], ['text', '.snippet-title'], ['text', '.img-title']]],
-      snippet: ['or', [['text', '.generic-snippet .content'], ['text', '.generic-snippet'], ['text', '.line-clamp-dynamic'], ['text', '.snippet-description'], ['text', '.description']]],
+      snippet: ['or', [['text', '.generic-snippet .content'], ['text', '.generic-snippet'], ['text', '.line-clamp-dynamic'], ['text', '.snippet-description'], ['text', '.description'], ['text', '.video-snippet .content'], ['text', '.inline-qa-answer']]],
       button: { inset: { top: '10px', right: '5px' } },
       pages: {
         images: {
@@ -233,9 +283,9 @@
     startpage: {
       includeRegex: /^https?:\/\/(?:(?:www|eu|m)\.)?startpage\.com(?::\d+)?(?:[/?#]|$)/i,
       root: 'div.result, .w-gl__result',
-      url: ['or', [['attribute', 'href', 'a.result-link[href]'], ['attribute', 'href', 'a.wgl-site-title[href]'], ['attribute', 'href', 'a.wgl-display-url[href]'], ['attribute', 'href', 'a.display-url[href]'], ['attribute', 'href', '.w-gl__result-title[href]'], ['attribute', 'href', 'a[href]']]],
-      title: ['or', [['text', 'a.result-link'], ['text', 'h2.wgl-title'], ['text', 'a.wgl-site-title'], ['text', '.w-gl__result-title']]],
-      snippet: ['or', [['text', 'p.description'], ['text', '.result__main > p'], ['text', '.w-gl__description']]],
+      url: ['or', [['regexExclude', /^(?:https?:\/\/(?:[^/]+\.)?startpage\.com)?\/(?!\/)/i, ['attribute', 'href', 'a.result-link[href]']], ['regexExclude', /^(?:https?:\/\/(?:[^/]+\.)?startpage\.com)?\/(?!\/)/i, ['attribute', 'href', 'a.wgl-site-title[href]']], ['regexExclude', /^(?:https?:\/\/(?:[^/]+\.)?startpage\.com)?\/(?!\/)/i, ['attribute', 'href', 'a.wgl-display-url[href]']], ['regexExclude', /^(?:https?:\/\/(?:[^/]+\.)?startpage\.com)?\/(?!\/)/i, ['attribute', 'href', 'a.display-url[href]']], ['regexExclude', /^(?:https?:\/\/(?:[^/]+\.)?startpage\.com)?\/(?!\/)/i, ['attribute', 'href', '.w-gl__result-title[href]']], ['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^\s*(https?:\/\/[^\s]+?)(?=(?:https?:\/\/|\s|$))/i, '$1', ['text', '.display-url, .wgl-display-url, .result-url-container']]], ['regexExclude', /^(?:https?:\/\/(?:[^/]+\.)?startpage\.com)?\/(?!\/)/i, ['attribute', 'href', 'a[href]']]]],
+      title: ['or', [['text', 'a.result-link'], ['text', 'h2.wgl-title'], ['text', 'a.wgl-site-title'], ['text', '.w-gl__result-title'], ['text', '.top-square-image .headline a']]],
+      snippet: ['or', [['text', 'p.description'], ['text', '.result__main > p'], ['text', '.w-gl__description'], ['text', '.top-square-image .description']]],
       pages: {
         images: {
           includeRegex: /[?&]cat=images(?:&|#|$)/i,
@@ -254,6 +304,7 @@
           root: 'article',
           url: ['or', [['queryParam', 'redirectURL', ['attribute', 'href', 'a[href*="redirectURL="]']], ['attribute', 'href', 'a[href]']]],
           title: ['text', 'h3'],
+          snippet: ['text', '.news-article-snippet'],
         },
       },
     },
@@ -272,24 +323,24 @@
         images: {
           includeRegex: /^https?:\/\/(?:images\.[^/]*yahoo\.co\.jp|(?:[a-z0-9-]+\.)*search\.yahoo\.co\.jp\/image\/search(?:[/?#]|$))/i,
           button: false,
-          root: '.sw-ThumbnailGrid__columnItem, #isr div:has(> a[data-cl-params]), a.sw-Thumbnail',
+          root: 'div.sw-Thumbnail, .sw-ThumbnailGrid__columnItem:has(a.sw-Thumbnail)',
           url: ['or', [['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^(?:[\s\S]*?;)?targurl:\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^;]*)?)(?:;[\s\S]*)?$/i, 'https://$1', ['attribute', 'data-cl-params', 'a.sw-Thumbnail']]], ['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^(?:[\s\S]*?;)?targurl:\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^;]*)?)(?:;[\s\S]*)?$/i, 'https://$1', ['attribute', 'data-cl-params', 'a']]], ['attribute', 'href', 'a[href]']]],
-          title: ['or', [['text', '.sw-ThumbnailGrid__title'], ['attribute', 'alt', 'img[alt]'], ['attribute', 'alt', 'img']]],
-          snippet: ['text', '.sw-ThumbnailGrid__domain'],
+          title: ['or', [['text', '.sw-Thumbnail__title'], ['text', '.sw-ThumbnailGrid__title'], ['attribute', 'alt', 'img[alt]'], ['attribute', 'alt', 'img']]],
+          snippet: ['or', [['text', '.sw-Thumbnail__domain'], ['text', '.sw-ThumbnailGrid__domain']]],
         },
         videos: {
           includeRegex: /^https?:\/\/(?:videos?\.[^/]*yahoo\.co\.jp|(?:[a-z0-9-]+\.)*search\.yahoo\.co\.jp\/video\/search(?:[/?#]|$))/i,
-          root: '.Algo, a.sw-ListItem__wrapper[href], section.sw-ListItem, .sw-CardBase',
-          url: ['or', [['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^(?:[\s\S]*?;)?targurl:\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^;]*)?)(?:;[\s\S]*)?$/i, 'https://$1', ['attribute', 'data-cl-params', 'a']]], ['attribute', 'href', 'a.sw-Card__titleInner[href]'], ['attribute', 'href', 'a[href]']]],
-          title: ['or', [['text', '.sw-ListItem__title'], ['text', '.sw-Card__titleMain'], ['text', 'h3'], ['text', '.s-title']]],
-          snippet: ['or', [['text', '.sw-Card__columnItem--grow p'], ['text', '.sw-Card__section p'], ['text', 'p'], ['text', '.sw-Card__description'], ['text', '.sw-Text__body']]],
+          root: '.Algo, .sw-CardBase:has(a[href]):not(:has(section.sw-ListItem, section.sw-EmbedListItem)), section.sw-ListItem:has(a[href]), section.sw-EmbedListItem',
+          url: ['or', [['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^(?:[\s\S]*?;)?targurl:\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^;]*)?)(?:;[\s\S]*)?$/i, 'https://$1', ['attribute', 'data-cl-params', 'a']]], ['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^(?:[\s\S]*?;)?targurl:\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^;]*)?)(?:;[\s\S]*)?$/i, 'https://$1', ['attribute', 'data-cl-params', 'button[data-cl-params]']]], ['attribute', 'href', 'a.sw-Card__titleInner[href]'], ['attribute', 'href', 'a[href]']]],
+          title: ['or', [['text', '.sw-EmbedListItem__title'], ['text', '.sw-ListItem__title'], ['text', '.sw-Card__titleMain'], ['text', 'h3'], ['text', '.s-title']]],
+          snippet: ['or', [['text', '.sw-EmbedListItem__cite'], ['text', '.sw-Card__columnItem--grow p'], ['text', '.sw-Card__section p'], ['text', 'p'], ['text', '.sw-Card__description'], ['text', '.sw-Text__body']]],
         },
         news: {
           includeRegex: /^https?:\/\/news\./i,
           root: 'li:has(a[href*="/articles/"])',
           url: ['attribute', 'href', 'a[href*="/articles/"]'],
-          title: ['or', [['text', 'div.newsFeed_item_body > div:nth-child(2) > div:nth-child(1)'], ['text', 'p'], ['text', 'a[href*="/articles/"]']]],
-          snippet: ['text', 'p'],
+          title: ['or', [['text', 'a[href*="/articles/"] > div:nth-child(2) > div:nth-child(1)'], ['text', 'a[href*="/articles/"] > div:first-child > div:nth-child(2) > div:nth-child(1)'], ['text', 'div.newsFeed_item_body > div:nth-child(2) > div:nth-child(1)'], ['text', 'p'], ['text', 'a[href*="/articles/"]']]],
+          snippet: ['or', [['text', 'a[href*="/articles/"] > div:nth-child(2) > div:nth-child(2) > div:nth-child(1)'], ['text', 'a[href*="/articles/"] > div:first-child > div:nth-child(2) > div:nth-child(2)'], ['text', 'p']]],
         }
       },
     },
@@ -306,14 +357,14 @@
           includeRegex: /^https?:\/\/(?:images\.[^/]*yahoo\.[^/]+|(?:[a-z0-9-]+\.)*search\.yahoo\.[^/]+\/search\/images(?:[/?#]|$))/i,
           button: false,
           root: '.image-tile, .sw-ThumbnailGrid__columnItem, #isr div:has(> a[data-cl-params]), a.sw-Thumbnail',
-          url: ['or', [['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^(?:[\s\S]*?;)?targurl:\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^;]*)?)(?:;[\s\S]*)?$/i, 'https://$1', ['attribute', 'data-cl-params', 'a.sw-Thumbnail']]], ['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^(?:[\s\S]*?;)?targurl:\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^;]*)?)(?:;[\s\S]*)?$/i, 'https://$1', ['attribute', 'data-cl-params', 'a']]], ['attribute', 'href', 'a[href]']]],
+          url: ['or', [['attribute', 'data-referenceurl', '[data-referenceurl]'], ['attribute', 'data-origurl', '[data-origurl]'], ['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^(?:[\s\S]*?;)?targurl:\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^;]*)?)(?:;[\s\S]*)?$/i, 'https://$1', ['attribute', 'data-cl-params', 'a.sw-Thumbnail']]], ['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^(?:[\s\S]*?;)?targurl:\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^;]*)?)(?:;[\s\S]*)?$/i, 'https://$1', ['attribute', 'data-cl-params', 'a']]], ['attribute', 'href', 'a[href]']]],
           title: ['or', [['text', '.tile-title'], ['text', '.sw-ThumbnailGrid__title'], ['attribute', 'alt', 'img[alt]'], ['attribute', 'alt', 'img']]],
-          snippet: ['text', '.sw-ThumbnailGrid__domain'],
+          snippet: ['or', [['text', '.tile-domain'], ['text', '.sw-ThumbnailGrid__domain']]],
         },
         videos: {
-          includeRegex: /^https?:\/\/(?:videos?\.[^/]*yahoo\.[^/]+|(?:[a-z0-9-]+\.)*search\.yahoo\.[^/]+\/search\/video(?:[/?#]|$))/i,
+          includeRegex: /^https?:\/\/(?:videos?\.[^/]*yahoo\.[^/]+|(?:[a-z0-9-]+\.)*search\.yahoo\.[^/]+\/(?:search\/video|video\/search)(?:[/?#]|$))/i,
           root: '.video-tile',
-          url: ['attribute', 'href', 'a[href]'],
+          url: ['or', [['attribute', 'data-referenceurl', '[data-referenceurl]'], ['attribute', 'data-origurl', '[data-origurl]'], ['regexInclude', /^https?:\/\//i, ['regexSubstitute', /^(?:[\s\S]*?;)?targurl:\s*(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^;]*)?)(?:;[\s\S]*)?$/i, 'https://$1', ['attribute', 'data-cl-params', 'a']]], ['attribute', 'href', 'a[href]']]],
           title: ['text', '.tile-title'],
           snippet: ['text', '.tile-description'],
         },
@@ -328,10 +379,10 @@
     },
     so360: {
       includeRegex: /^https?:\/\/(?:(?:www|m|news)\.)?so\.com(?::\d+)?(?:[/?#]|$)/i,
-      root: 'li.res-list:not(.mso-recommend-card):not(.guide-rel), div.res-list:not(.mso-recommend-card):not(.guide-rel)',
+      root: 'li.res-list:not(.mso-recommend-card):not(.guide-rel):not(:has(#mohe-ai_address_agent)), div.res-list:not(.mso-recommend-card):not(.guide-rel):not(:has(#mohe-ai_address_agent))',
       url: ['or', [['attribute', 'href', 'h3 a[href]'], ['attribute', 'href', 'a:has(> h3)[href]'], ['attribute', 'href', 'a.alink[href]'], ['attribute', 'href', '.g-linkinfo a[href]'], ['attribute', 'href', 'a[href]']]],
       title: ['or', [['text', 'h3.res-title a'], ['text', 'h3 a'], ['text', '.res-title'], ['text', '.g-title a'], ['text', '.g-title']]],
-      snippet: ['or', [['text', '.res-desc'], ['text', '.res-list-summary'], ['text', '.mh-desc'], ['text', '.summary']]],
+      snippet: ['or', [['text', '.res-desc'], ['text', '.res-list-summary'], ['text', '.mh-desc'], ['text', '.mh-content'], ['text', '.soft-info'], ['text', '.summary']]],
       command: {
         link: {
           redirects: [{ path: /^\/jump\/?$/, params: ['u', 'url'], codec: 'url' }, { path: /(?:\/tc\b|\/link\b)/, params: ['url'], codec: 'url' }],
@@ -344,7 +395,7 @@
     sogou: {
       includeRegex: /^https?:\/\/(?:(?:www|m|wap|news)\.)?sogou\.com(?::\d+)?(?:[/?#]|$)/i,
       root: 'div.vrwrap:has(h3), div.reactResult:has(h3), div.reactResult:has(.vr-title), div.vrResult:has(h3)',
-      url: ['or', [['attribute', 'href', 'h3.vr-title a[href]'], ['attribute', 'href', '.vr-title a[href]'], ['attribute', 'href', 'a[class*="saTitle"][href]'], ['attribute', 'href', 'a.citeLinkClass[href]'], ['regexExclude', /^(?:javascript:|void\s*\()/i, ['attribute', 'href', 'a:has(> h3)[href]']], ['regexExclude', /^(?:javascript:|void\s*\()/i, ['attribute', 'href', 'a:has(h3)[href]']], ['regexExclude', /^(?:javascript:|void\s*\()/i, ['attribute', 'href', 'h3 a[href]']], ['regexExclude', /^(?:javascript:|void\s*\()/i, ['attribute', 'href', 'a[href]']]]],
+      url: ['or', [['attribute', 'href', 'h3.vr-title a[href]'], ['attribute', 'href', '.vr-title a[href]'], ['attribute', 'href', 'a[class*="saTitle"][href]'], ['attribute', 'href', 'a.citeLinkClass[href]'], ['regexExclude', /^(?:javascript:|void\s*\()/i, ['attribute', 'href', 'a:has(> h3)[href]']], ['regexExclude', /^(?:javascript:|void\s*\()/i, ['attribute', 'href', 'a:has(h3)[href]']], ['regexExclude', /^(?:javascript:|void\s*\()/i, ['attribute', 'href', 'h3 a[href]']], ['regexExclude', /^(?:javascript:|void\s*\()/i, ['attribute', 'href', 'a[href]']], ['regexInclude', /^https?:\/\//i, ['attribute', 'data-pull-qb', '[data-pull-qb]']], ['regexInclude', /^https?:\/\//i, ['attribute', 'data-pull-qb-fail', '[data-pull-qb-fail]']]]],
       title: ['or', [['text', 'h3.vr-title a'], ['text', '.vr-title a'], ['text', 'a[class*="saTitle"]'], ['text', '.vr-title'], ['text', 'h3.vr-tit'], ['text', 'h3 a'], ['text', 'h3']]],
       snippet: ['or', [['text', '[class*="result__summary"]'], ['text', '.result-summary-exp'], ['text', '[class*="card_normal_result__clamp"]'], ['text', '.space-txt'], ['text', '.star-wiki'], ['text', '.str_info'], ['text', 'p.sa-text-clamp3'], ['text', '[class*="saText"]']]],
       command: {
@@ -358,7 +409,7 @@
     },
     toutiao: {
       includeRegex: /^https?:\/\/(?:so|m)\.toutiao\.com(?::\d+)?(?:[/?#]|$)/i,
-      root: '.result-content',
+      root: '.result-content:has(a[href*="/search/jump"], a.l-card-title[href], a[href]:not([href*="/search?"]), .cs-header a[href])',
       url: ['or', [['attribute', 'href', 'a[href*="/search/jump"]'], ['attribute', 'href', 'a.l-card-title[href]'], ['attribute', 'href', 'a[href]:not([href*="/search?"])'], ['attribute', 'href', '.cs-header a[href]']]],
       title: ['or', [['text', 'a[href*="/search/jump"]'], ['text', '.l-card-title a'], ['text', '.l-card-title'], ['text', '.cs-header a']]],
       snippet: ['or', [['text', '.cs-card-content .text-regular'], ['text', '.cs-source'], ['text', '.l-paragraph'], ['text', '.l-source']]],
@@ -378,7 +429,7 @@
     },
     quark: {
       includeRegex: /^https?:\/\/(?:(?:www|m|so)\.)?quark\.cn(?::\d+)?(?:[/?#]|$)|^https?:\/\/(?:(?:quark|yz)\.)?(?:(?:www|m)\.)?sm\.cn(?::\d+)?(?:[/?#]|$)/i,
-      root: 'div.qk-card',
+      root: 'div.qk-card:has(.qk-title a[href])',
       url: ['or', [['attribute', 'href', '.qk-title a[href]'], ['attribute', 'href', 'a.qk-link-wrapper[href]'], ['attribute', 'href', 'a[href]']]],
       title: ['or', [['text', '.qk-title-text'], ['text', '.qk-title'], ['text', 'a.qk-link-wrapper']]],
       snippet: ['or', [['text', '.qk-paragraph-text'], ['text', '.qk-paragraph']]],
@@ -985,6 +1036,11 @@
       condExprError: '@if 表达式语法错误: {part}',
       invalidUrlWildcard: 'URL 通配符格式无效: {rule}', elementRuleUnsupported: '不支持元素规则',
       menuCustomSelectors: '自定义引擎', selPanelTitle: '引擎选择器',
+      menuBlockStats: '📊 屏蔽统计', blockStatsTitle: '屏蔽统计', blockStatsEnable: '开启统计',
+      blockStatsRangeWeek: '本周', blockStatsRangeMonth: '本月', blockStatsRangeLastMonth: '上月', blockStatsRangeYear: '今年',
+      blockStatsTimes: '{count}次', blockStatsEmpty: '暂无数据', blockStatsUnknown: '未知', blockStatsFrom: '开始日期', blockStatsTo: '结束日期',
+      blockStatsReset: '重置', blockStatsResetConfirm: '确定要清空统计数量吗？',
+      blockStatsWeekdays: '周日,周一,周二,周三,周四,周五,周六', blockStatsMonthUnit: '{m}',
       selHint: '如果不知道有什么用，请勿修改。',
       selJsonError: '解析失败，请检查格式',
       selReservedKey: '保留键不可使用: {key}',
@@ -1041,6 +1097,11 @@
       condExprError: 'Syntax error in @if expression: {part}',
       invalidUrlWildcard: 'Invalid URL wildcard format: {rule}', elementRuleUnsupported: 'Element rules are not supported',
       menuCustomSelectors: 'Custom Engine', selPanelTitle: 'Engine Selectors',
+      menuBlockStats: '📊 Block Stats', blockStatsTitle: 'Block Stats', blockStatsEnable: 'Enable Stats',
+      blockStatsRangeWeek: 'This Week', blockStatsRangeMonth: 'This Month', blockStatsRangeLastMonth: 'Last Month', blockStatsRangeYear: 'This Year',
+      blockStatsTimes: '{count} times', blockStatsEmpty: 'No data', blockStatsUnknown: 'Unknown', blockStatsFrom: 'Start date', blockStatsTo: 'End date',
+      blockStatsReset: 'Reset', blockStatsResetConfirm: 'Clear all statistics data?',
+      blockStatsWeekdays: 'Sun,Mon,Tue,Wed,Thu,Fri,Sat', blockStatsMonthUnit: '{m}',
       selHint: 'If you don\'t know what it is for, do not modify it.',
       selJsonError: 'Failed to parse, check the format',
       selReservedKey: 'Reserved key not allowed: {key}',
@@ -1070,7 +1131,7 @@
   }
   let compiledRules = newCompiledRules();
 
-  const validationCache = new Map(); const subdomainCache = new Map(); let forceReprocessBatchId = 0; let _hiddenParentCount = 0; let _rulesRevision = 0; let _rulesFingerprint = JSON.stringify(currentConfig.rules || []);
+  const validationCache = new Map(); const subdomainCache = new Map(); let forceReprocessBatchId = 0; let _hiddenParentCount = 0; let _rulesRevision = 0; let _rulesFingerprint = '';
   function t(key, params = {}) {
     const lang = currentConfig.language; const texts = LANG_TEXTS[lang] || LANG_TEXTS['zh-CN']; let text = texts[key] || key;
     for (const [k, v] of Object.entries(params)) {
@@ -1098,7 +1159,8 @@
       container = document.createElement('div'); container.id = 'serhl-toast-container'; document.body.appendChild(container);
     }
 
-    const panel = document.getElementById('serhl-hlcolor-panel') ||
+    const panel = document.getElementById('serhl-blockstats-panel') ||
+      document.getElementById('serhl-hlcolor-panel') ||
       document.getElementById('serhl-selector-panel') ||
       document.getElementById('serhl-settings-panel') ||
       document.getElementById('serhl-panel');
@@ -1621,10 +1683,18 @@
     requestAnimationFrame(() => requestAnimationFrame(() => panel.classList.add('show'))); return panel;
   }
 
+  function isSerhlPanelOpen() {
+    return ['serhl-panel', 'serhl-blockstats-panel', 'serhl-selector-panel', 'serhl-settings-panel', 'serhl-hlcolor-panel'].some(id => document.getElementById(id));
+  }
+
   function fadeOutAndRemovePanel(panel, onClosed) {
     closeExportMenu(); panel.classList.remove('show'); panel._fading = true; let done = false;
     const finish = () => {
       if (done) return; done = true; panel.remove(); if (onClosed) onClosed();
+      if (!isSerhlPanelOpen()) {
+        if (document.body && document.body.classList && !isEngineSite()) document.body.classList.remove('serhl-dark-on');
+        refreshAfterPanelClose();
+      }
     };
     panel.addEventListener('transitionend', finish, { once: true }); setTimeout(finish, 350);
   }
@@ -2991,7 +3061,7 @@
     }
     if (attr) { attr = String(attr); if (directProtocol && /^\/\/\S/.test(attr)) attr = directProtocol + ':' + attr; }
     const unwrap = (u) => redirectsEnabled() ? unwrapRedirectUrl(u, engine) : u;
-    if (/^https?:\/\/\S+$/i.test(attr) && attr !== link.href) return unwrap(attr);
+    if (/^https?:\/\/\S+$/i.test(attr) && attr !== link.href) { let useAttr = true; try { const ah = new URL(attr).hostname, lh = new URL(link.href).hostname; if (isEngineHost(engine, ah) && !isEngineHost(engine, lh)) useAttr = false; } catch (_) {} if (useAttr) return unwrap(attr); }
     return unwrap(link.href);
   }
 
@@ -3166,8 +3236,8 @@
     return null;
   }
   function makeResultLink(el, href) {
-    const g = (n) => el && el.getAttribute ? el.getAttribute(n) : null; const s = (n, v) => { if (el && el.setAttribute) el.setAttribute(n, v); };
-    return { href, getAttribute: g, setAttribute: s };
+    const g = (n) => el && el.getAttribute ? el.getAttribute(n) : null; const s = (n, v) => { if (el && el.setAttribute) el.setAttribute(n, v); }; const c = (sel) => el && typeof el.closest === 'function' ? el.closest(sel) : null;
+    return { href, getAttribute: g, setAttribute: s, closest: c };
   }
   function getResultLink(result, engine) {
     const def = resolvePageDef(engine);
@@ -3338,7 +3408,7 @@
     try { def = resolvePageDef(engine); const ob = resolvePageDef('other').button; if (ob && typeof ob === 'object' && !Array.isArray(ob)) boBase = ob; } catch (_) {}
     const b = def ? def.button : undefined;
     if (b === false) return;
-    const isBlocked = result.getAttribute('data-is-blocked') === 'true';
+    const isBlocked = result.getAttribute('data-serhl-blocked') === 'true';
     if (!domain && !isBlocked) return;
     const bo = b && typeof b === 'object' && !Array.isArray(b) ? b : null;
     const defExclude = boBase && boBase.exclude;
@@ -3376,13 +3446,15 @@
         if (isEngineSelfDomain(targetDomain)) {
           showToast(t('cannotBlockCurrentSite', { domain: targetDomain }), 'error'); return;
         }
-        if (result.dataset.whitelistRule && (result.dataset.whitelistSourceKey || 'local') === 'local') {
+        const resultMeta = getResultMatchMeta(result);
+        if (resultMeta.whitelistRule && (resultMeta.whitelistSourceKey || 'local') === 'local') {
           showToast(t('whitelistResult'), 'info'); return;
         }
       }
 
       if (isBlocked) {
-        const matchedRule = (result.dataset.matchedRule || '').trim(); const matchedSourceKey = (result.dataset.matchedSourceKey || '').trim(); const isSubRule = false;
+        const resultMeta = getResultMatchMeta(result);
+        const matchedRule = (resultMeta.matchedRule || '').trim(); const matchedSourceKey = (resultMeta.matchedSourceKey || '').trim(); const isSubRule = false;
         const opts = domain ? buildBlockRuleOptions(domain) : null; const whitelistRule = opts ? '@' + (currentConfig.blockDomain ? opts.domainRule : opts.exactRule) : (matchedRule ? '@' + stripRuleComment(matchedRule) : '');
         const deleteLocalRule = (rule) => {
           adoptStoredConfigBeforeWrite(); const cleanTarget = stripRuleComment(rule.trim()); currentConfig.rules = currentConfig.rules.filter(r => stripRuleComment(r.trim()) !== cleanTarget);
@@ -3433,10 +3505,21 @@
     const label = result.querySelector('.serhl-matched-rule'); if (label) label.remove();
   }
 
-  function clearMatchedData(result) {
-    result.removeAttribute('data-matched-rule'); result.removeAttribute('data-matched-source'); result.removeAttribute('data-matched-source-key');
-    result.removeAttribute('data-whitelist-rule'); result.removeAttribute('data-whitelist-source'); result.removeAttribute('data-whitelist-source-key');
+  function getResultMatchMeta(result) { return (result && _resultMatchMeta.get(result)) || {}; }
+  function setResultMatchMeta(result, patch) {
+    if (!result) return;
+    const meta = _resultMatchMeta.get(result) || {};
+    Object.assign(meta, patch);
+    _resultMatchMeta.set(result, meta);
   }
+  function clearMatchedData(result) {
+    if (!result) return;
+    const meta = _resultMatchMeta.get(result); if (!meta) return;
+    delete meta.matchedRule; delete meta.matchedSource; delete meta.matchedSourceKey;
+    delete meta.whitelistRule; delete meta.whitelistSource; delete meta.whitelistSourceKey;
+    if (!Object.keys(meta).length) _resultMatchMeta.delete(result);
+  }
+  function clearResultMatchMeta(result) { if (result) _resultMatchMeta.delete(result); }
 
   function saveOriginalDisplay(el) {
     if (!el || el.hasAttribute('data-serhl-orig-display')) return; el.setAttribute('data-serhl-orig-display', el.style.display || '');
@@ -3480,7 +3563,7 @@
   }
 
   function visibleUnblocked(el) {
-    return el.style.display !== 'none' && el.getAttribute('data-is-blocked') !== 'true';
+    return el.style.display !== 'none' && el.getAttribute('data-serhl-blocked') !== 'true';
   }
 
   function blockedShown() {
@@ -3519,8 +3602,8 @@
     hideParentIfNoVisibleSiblings(root, members, root.getAttribute('data-serhl-group-attr') || GROUP_HIDE_ATTR);
   }
   function resetResultStyles(result) {
-    restoreResultExtraElements(result); restoreResultCollapse(result); _hrefUrlCache.delete(result); _resultContentCache.delete(result); _resultRetryCounts.delete(result); _peekUrlCache.delete(result); result.removeAttribute('data-blocker-processed'); result.removeAttribute('data-retry-exhausted');
-    result.removeAttribute('data-is-blocked'); result.removeAttribute('data-is-highlighted'); result.removeAttribute('data-highlight-n'); result.removeAttribute('data-highlight-rule'); result.removeAttribute('data-highlight-source'); result.removeAttribute('data-highlight-source-key'); clearMatchedData(result);
+    restoreResultExtraElements(result); restoreResultCollapse(result); _hrefUrlCache.delete(result); _resultContentCache.delete(result); _resultRetryCounts.delete(result); _peekUrlCache.delete(result); result.removeAttribute('data-serhl-processed'); result.removeAttribute('data-serhl-retry-exhausted');
+    result.removeAttribute('data-serhl-blocked'); result.removeAttribute('data-serhl-highlighted'); result.removeAttribute('data-serhl-highlight-n'); clearResultMatchMeta(result);
     result.classList.remove('serhl-blocked-visible'); result.classList.remove('serhl-blocked-collapsed'); result.style.outline = ''; result.style.outlineOffset = ''; const origDisplay = result.getAttribute('data-serhl-orig-display');
     if (origDisplay !== null) { result.style.display = origDisplay; result.removeAttribute('data-serhl-orig-display'); }
     const groupRoot = result.closest ? result.closest(hideSel('group', GROUP_HIDE_ATTR)) : null; if (groupRoot) recheckGroupRoot(groupRoot);
@@ -3544,12 +3627,12 @@
   function recheckGridCell(cell) {
     if (!cell) return;
     const leaves = getGridLeaves(cell);
-    const stillBlocked = leaves.length ? leaves.some(gridLeafBlocked) : Array.from(cell.querySelectorAll('[data-is-blocked="true"]')).some(el => el.style.display === 'none');
+    const stillBlocked = leaves.length ? leaves.some(gridLeafBlocked) : Array.from(cell.querySelectorAll('[data-serhl-blocked="true"]')).some(el => el.style.display === 'none');
     const leafShown = (el) => {
       let cur = el;
       while (cur && cur !== cell) {
         if (cur.style && cur.style.display === 'none') return false;
-        if (cur.getAttribute && cur.getAttribute('data-is-blocked') === 'true') return false;
+        if (cur.getAttribute && cur.getAttribute('data-serhl-blocked') === 'true') return false;
         cur = cur.parentElement;
       }
       return cur === cell;
@@ -3566,22 +3649,23 @@
   function reprocessContainer(container) {
     try {
       if (!container || !container.isConnected) return; const staleBtn = container.querySelector('.serhl-quick-block'); if (staleBtn) staleBtn.remove(); resetResultStyles(container);
-      container.removeAttribute('data-observed');
+      container.removeAttribute('data-serhl-observed');
       try {
         processSingleResult(container);
       } catch (e) {
         dbgError('处理结果时出错:', container, e);
       }
-      container.setAttribute('data-observed', 'true');
-      if (!container.hasAttribute('data-blocker-processed')) resultObserver.observe(container);
+      container.setAttribute('data-serhl-observed', 'true');
+      if (!container.hasAttribute('data-serhl-processed')) resultObserver.observe(container);
     } catch (e) {
       dbgError('结果重处理失败:', container, e);
     }
   }
 
   function addMatchedRuleLabel(result) {
-    if (currentConfig.showMatchedSource === false || !result.dataset.matchedRule) return; removeMatchedRuleLabel(result); const label = document.createElement('div'); label.className = 'serhl-matched-rule';
-    const sourceText = (result.dataset.matchedSourceKey === 'local' ? t('localRule') : '') || result.dataset.matchedSource || t('matchedRule'); const ruleText = result.dataset.matchedRule;
+    const resultMeta = getResultMatchMeta(result);
+    if (currentConfig.showMatchedSource === false || !resultMeta.matchedRule) return; removeMatchedRuleLabel(result); const label = document.createElement('div'); label.className = 'serhl-matched-rule';
+    const sourceText = (resultMeta.matchedSourceKey === 'local' ? t('localRule') : '') || resultMeta.matchedSource || t('matchedRule'); const ruleText = resultMeta.matchedRule;
     label.textContent = `${sourceText}: ${ruleText}`;
     ensurePositioned(result); result.appendChild(label);
   }
@@ -3604,7 +3688,7 @@
     } catch (e) { return []; }
   }
   function gridLeafBlocked(el) {
-    return !!el && (el.style.display === 'none' || el.getAttribute('data-is-blocked') === 'true' || !!(el.closest && el.closest('[data-is-blocked="true"]')));
+    return !!el && (el.style.display === 'none' || el.getAttribute('data-serhl-blocked') === 'true' || !!(el.closest && el.closest('[data-serhl-blocked="true"]')));
   }
   function hideGridCell(cell, attr, g) {
     if (!cell) return; const alreadyHidden = cell.getAttribute(attr) === 'true';
@@ -3632,8 +3716,8 @@
   function processSingleResult(result) {
     if (!_engineSiteSetup) return false;
 
-    if (result.hasAttribute('data-blocker-processed')) {
-      return result.getAttribute('data-is-blocked') === 'true';
+    if (result.hasAttribute('data-serhl-processed')) {
+      return result.getAttribute('data-serhl-blocked') === 'true';
     }
 
     if (!currentConfig.enabled) return false;
@@ -3646,22 +3730,25 @@
     const { url, domain } = resolveUrlDomain(link); _hrefUrlCache.set(result, { rawHref: link.href || '', url });
     const title = getResultTitle(result, engine); const snippet = getResultSnippet(result, engine); _resultContentCache.set(result, buildContentSignature(url, title, snippet));
     const subdomainLevels = getSubdomainLevels(domain);
-    const matchResult = checkRuleMatchOptimized(url, domain, title, snippet, subdomainLevels); _resultRetryCounts.delete(result); result.removeAttribute('data-retry-exhausted');
+    const matchResult = checkRuleMatchOptimized(url, domain, title, snippet, subdomainLevels); _resultRetryCounts.delete(result); result.removeAttribute('data-serhl-retry-exhausted');
     const matchHL = matchResult && matchResult.highlight;
     if (matchHL) {
       const hlColor = currentConfig.highlightColors[matchHL]; const color = (typeof hlColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(hlColor)) ? hlColor : (DEFAULT_HIGHLIGHT_COLORS[matchHL] || '#CE2029');
       result.style.outline = `2px solid ${color}`; result.style.outlineOffset = '-2px';
-      result.setAttribute('data-is-highlighted', 'true'); result.setAttribute('data-highlight-n', matchHL);
-      if (matchResult.hlRule) { result.dataset.highlightRule = matchResult.hlRule; result.dataset.highlightSource = matchResult.hlSource || ''; result.dataset.highlightSourceKey = matchResult.hlSourceKey || ''; }
+      result.setAttribute('data-serhl-highlighted', 'true'); result.setAttribute('data-serhl-highlight-n', matchHL);
+      if (matchResult.hlRule) setResultMatchMeta(result, { highlightRule: matchResult.hlRule, highlightSource: matchResult.hlSource || '', highlightSourceKey: matchResult.hlSourceKey || '' });
     }
     if (matchResult && matchResult.blocked) {
       _resultRetryCounts.delete(result); saveOriginalDisplay(result); if (blockedShown()) restoreOriginalDisplay(result); else result.style.display = 'none'; setResultExtraElementsVisible(result, showHiddenResults);
-      result.setAttribute('data-blocker-processed', 'true'); result.setAttribute('data-is-blocked', 'true');
+      result.setAttribute('data-serhl-processed', 'true'); result.setAttribute('data-serhl-blocked', 'true');
+      if (typeof _blockStatsCounted !== 'undefined' && typeof recordBlockedDomain === 'function' && !_blockStatsCounted.has(result)) {
+        _blockStatsCounted.add(result); recordBlockedDomain(domain);
+      }
 
       hideResultGroup(result, def);
       if (!blockedShown() && def.grid) markResultGridSlot(result, engine, def);
 
-      result.dataset.matchedRule = matchResult.rule || ''; result.dataset.matchedSource = matchResult.source || ''; result.dataset.matchedSourceKey = matchResult.sourceKey || '';
+      setResultMatchMeta(result, { matchedRule: matchResult.rule || '', matchedSource: matchResult.source || '', matchedSourceKey: matchResult.sourceKey || '' });
       if (blockedShown()) {
         if (showHiddenResults) {
           result.classList.add('serhl-blocked-visible');
@@ -3676,15 +3763,15 @@
 
     if (matchHL) {
       _resultRetryCounts.delete(result); saveOriginalDisplay(result); restoreOriginalDisplay(result);
-      result.classList.remove('serhl-blocked-visible'); result.classList.remove('serhl-blocked-collapsed'); result.setAttribute('data-blocker-processed', 'true'); result.removeAttribute('data-is-blocked'); clearMatchedData(result);
-      if (matchResult && matchResult.whitelisted) { result.dataset.whitelistRule = matchResult.rule || ''; result.dataset.whitelistSource = matchResult.source || ''; result.dataset.whitelistSourceKey = matchResult.sourceKey || ''; }
+      result.classList.remove('serhl-blocked-visible'); result.classList.remove('serhl-blocked-collapsed'); result.setAttribute('data-serhl-processed', 'true'); result.removeAttribute('data-serhl-blocked'); clearMatchedData(result);
+      if (matchResult && matchResult.whitelisted) setResultMatchMeta(result, { whitelistRule: matchResult.rule || '', whitelistSource: matchResult.source || '', whitelistSourceKey: matchResult.sourceKey || '' });
       if (currentConfig.showBlockBtn) injectBlockButton(result, engine, domain);
       return false;
     }
 
     _resultRetryCounts.delete(result); clearMatchedData(result);
-    if (matchResult && matchResult.whitelisted) { result.dataset.whitelistRule = matchResult.rule || ''; result.dataset.whitelistSource = matchResult.source || ''; result.dataset.whitelistSourceKey = matchResult.sourceKey || ''; }
-    result.setAttribute('data-blocker-processed', 'true'); if (currentConfig.showBlockBtn) injectBlockButton(result, engine, domain); return false;
+    if (matchResult && matchResult.whitelisted) setResultMatchMeta(result, { whitelistRule: matchResult.rule || '', whitelistSource: matchResult.source || '', whitelistSourceKey: matchResult.sourceKey || '' });
+    result.setAttribute('data-serhl-processed', 'true'); if (currentConfig.showBlockBtn) injectBlockButton(result, engine, domain); return false;
   }
 
   const resultObserver = new IntersectionObserver((entries, observer) => {
@@ -3698,7 +3785,7 @@
           dbgError('处理结果时出错:', result, e);
         }
         if (blocked) newlyBlocked++;
-        if (result.hasAttribute('data-blocker-processed')) {
+        if (result.hasAttribute('data-serhl-processed')) {
           observer.unobserve(result);
         } else {
           observer.unobserve(result); scheduleResultRetry(result);
@@ -3707,7 +3794,7 @@
     });
 
     if (newlyBlocked > 0) {
-      const totalBlocked = document.querySelectorAll('[data-is-blocked="true"]').length; updateStatus(totalBlocked);
+      const totalBlocked = document.querySelectorAll('[data-serhl-blocked="true"]').length; updateStatus(totalBlocked);
     }
   }, {
     root: null,
@@ -3716,20 +3803,20 @@
   });
 
   function scheduleResultRetry(result) {
-    result.setAttribute('data-observed', 'true'); result.removeAttribute('data-retry-exhausted');
+    result.setAttribute('data-serhl-observed', 'true'); result.removeAttribute('data-serhl-retry-exhausted');
     const attempt = (_resultRetryCounts.get(result) || 0) + 1;
     if (attempt > RESULT_RETRY_LIMIT) {
-      _resultRetryCounts.delete(result); resultObserver.unobserve(result); result.setAttribute('data-retry-exhausted', 'true'); _resultContentCache.set(result, getResultContentSignature(result)); return;
+      _resultRetryCounts.delete(result); resultObserver.unobserve(result); result.setAttribute('data-serhl-retry-exhausted', 'true'); _resultContentCache.set(result, getResultContentSignature(result)); return;
     }
     _resultRetryCounts.set(result, attempt);
     setTimeout(() => {
       if (!result.isConnected || !_engineSiteSetup) {
-        _resultRetryCounts.delete(result); result.removeAttribute('data-observed'); return;
+        _resultRetryCounts.delete(result); result.removeAttribute('data-serhl-observed'); return;
       }
-      if (result.hasAttribute('data-blocker-processed')) {
+      if (result.hasAttribute('data-serhl-processed')) {
         _resultRetryCounts.delete(result); return;
       }
-      result.setAttribute('data-observed', 'true'); resultObserver.observe(result);
+      result.setAttribute('data-serhl-observed', 'true'); resultObserver.observe(result);
     }, RESULT_RETRY_DELAY * attempt);
   }
 
@@ -3737,12 +3824,12 @@
     const simple = typeof rootCmd === 'string' ? rootCmd : (Array.isArray(rootCmd) && rootCmd[0] === 'selector' ? rootCmd[1] : '');
     let current = null;
     if (!simple) { try { current = new Set(queryRootCommand(rootCmd)); } catch (_) { current = new Set(); } }
-    document.querySelectorAll('[data-observed]').forEach(result => {
+    document.querySelectorAll('[data-serhl-observed]').forEach(result => {
       let still = false;
       if (simple) { try { still = result.matches(simple); } catch (_) { still = false; } }
       else still = current.has(result);
       if (still) return; resultObserver.unobserve(result); const quickBtn = result.querySelector('.serhl-quick-block'); if (quickBtn) quickBtn.remove(); resetResultStyles(result);
-      result.removeAttribute('data-observed');
+      result.removeAttribute('data-serhl-observed');
     });
   }
 
@@ -3791,15 +3878,15 @@
     const anchor = rootAnchorSelector(rootCmd); if (!anchor) return [];
     const upward = rootHasUpward(rootCmd);
     try {
-      const selector = upward ? anchor : `:is(${anchor}):not([data-observed])`;
+      const selector = upward ? anchor : `:is(${anchor}):not([data-serhl-observed])`;
       let nodes = Array.from(document.querySelectorAll(selector));
-      if (upward) nodes = queryRootCommand(rootCmd).filter(el => !el.hasAttribute('data-observed'));
+      if (upward) nodes = queryRootCommand(rootCmd).filter(el => !el.hasAttribute('data-serhl-observed'));
       return filterNestedContainers(nodes, upward ? '' : anchor);
     } catch (e) {
       try {
         let out = [];
-        if (upward) out = queryRootCommand(rootCmd).filter(el => !el.hasAttribute('data-observed'));
-        else document.querySelectorAll(anchor).forEach(el => { if (!el.hasAttribute('data-observed')) out.push(el); });
+        if (upward) out = queryRootCommand(rootCmd).filter(el => !el.hasAttribute('data-serhl-observed'));
+        else document.querySelectorAll(anchor).forEach(el => { if (!el.hasAttribute('data-serhl-observed')) out.push(el); });
         return filterNestedContainers(out, upward ? '' : anchor);
       } catch (err) {
         return [];
@@ -3810,8 +3897,8 @@
   function scanNewResults() {
     if (!currentConfig.enabled) {
       document.querySelectorAll('.serhl-quick-block').forEach(btn => btn.remove());
-      document.querySelectorAll('[data-blocker-processed], [data-observed]').forEach(result => {
-        resultObserver.unobserve(result); resetResultStyles(result); result.removeAttribute('data-observed');
+      document.querySelectorAll('[data-serhl-processed], [data-serhl-observed]').forEach(result => {
+        resultObserver.unobserve(result); resetResultStyles(result); result.removeAttribute('data-serhl-observed');
       });
       showHiddenResults = false; _observedSelector = ''; return;
     }
@@ -3836,7 +3923,7 @@
     dbg(`未处理的新结果数量: ${newResults.length}`);
 
     newResults.forEach(result => {
-      result.setAttribute('data-observed', 'true'); resultObserver.observe(result);
+      result.setAttribute('data-serhl-observed', 'true'); resultObserver.observe(result);
     });
 
     reconcileHiddenParents();
@@ -3874,8 +3961,8 @@
     dbg(`规则数量: domains=${compiledRules.domains.size}, urls=${compiledRules.urls.length}, titles=${compiledRules.titles.length}, texts=${compiledRules.texts.length}`);
 
     document.querySelectorAll('.serhl-quick-block').forEach(btn => btn.remove()); restoreAllHiddenParents();
-    const newResults = queryUnobserved(rootCmd); newResults.forEach(r => r.setAttribute('data-observed', 'true'));
-    const batchId = ++forceReprocessBatchId; let totalBlocked = 0; const allResults = document.querySelectorAll('[data-observed]'); let processIdx = 0;
+    const newResults = queryUnobserved(rootCmd); newResults.forEach(r => r.setAttribute('data-serhl-observed', 'true'));
+    const batchId = ++forceReprocessBatchId; let totalBlocked = 0; const allResults = document.querySelectorAll('[data-serhl-observed]'); let processIdx = 0;
     function processBatch() {
       if (batchId !== forceReprocessBatchId) return; const batchSize = 30; const end = Math.min(processIdx + batchSize, allResults.length);
       for (; processIdx < end; processIdx++) {
@@ -3885,7 +3972,7 @@
         } catch (e) {
           dbgError('处理结果时出错:', result, e);
         }
-        if (!result.hasAttribute('data-blocker-processed')) resultObserver.observe(result);
+        if (!result.hasAttribute('data-serhl-processed')) resultObserver.observe(result);
       }
       if (processIdx < allResults.length) {
         requestAnimationFrame(processBatch);
@@ -4119,7 +4206,7 @@
   }
 
   function refreshBubbleContent(statusBtn = document.getElementById('serhl-status')) {
-    if (statusBtn) updateBubbleContent(statusBtn, parseInt(statusBtn.dataset.blockedCount || 0));
+    if (statusBtn) updateBubbleContent(statusBtn, parseInt(statusBtn.dataset.serhlBlockedCount || 0));
   }
 
   function updateStatus(blocked) {
@@ -4139,8 +4226,10 @@
     if (!status) {
       status = document.createElement('div'); status.id = 'serhl-status'; applyBubbleStyle(status);
 
-      let isDragging = false, startX, startY, initialLeft, initialTop;
+      let isDragging = false, startX, startY, initialLeft, initialTop, initialTransform = 'none', initialStyle = null, dragScaleX = 1, dragScaleY = 1;
       let longPressTimer = null, hasLongPressed = false;
+      const baseTransition = 'opacity 0.2s, text-shadow 0.2s, transform 0.2s';
+      const moveTransition = 'opacity 0.2s, text-shadow 0.2s, transform 0.2s, left 0.15s ease, right 0.15s ease, top 0.15s ease, color 0.2s';
       status.addEventListener('mousedown', startDrag);
       status.addEventListener('touchstart', startDrag, {
         passive: false
@@ -4155,8 +4244,9 @@
         isDragging = false; hasLongPressed = false;
         if (longPressTimer) clearTimeout(longPressTimer);
         const clientX = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX; const clientY = e.type === 'touchstart' ? e.touches[0].clientY : e.clientY; startX = clientX; startY = clientY;
-        const rect = status.getBoundingClientRect(); initialLeft = rect.left; initialTop = rect.top; status.style.transition = 'none'; status.style.cursor = 'grabbing';
-        status.style.transform = 'none'; status.style.bottom = 'auto'; status.style.right = 'auto'; status.style.top = initialTop + 'px'; status.style.left = initialLeft + 'px';
+        initialTransform = status.style.transform || 'none';
+        initialStyle = { top: status.style.top, left: status.style.left, right: status.style.right, bottom: status.style.bottom, transform: status.style.transform };
+        status.style.cursor = 'grabbing';
         document.addEventListener('mousemove', onDrag); document.addEventListener('mouseup', endDrag);
         document.addEventListener('touchmove', onDrag, {
           passive: false
@@ -4165,10 +4255,11 @@
 
         if (['toggleHidden', 'openStats', 'openSelectors'].includes(currentConfig.bubbleAction)) {
           longPressTimer = setTimeout(() => {
+            longPressTimer = null;
             if (!isDragging) {
-              hasLongPressed = true; status.style.transform = 'scale(1.15)';
+              hasLongPressed = true; status.style.transform = initialTransform === 'none' ? 'scale(1.15)' : initialTransform + ' scale(1.15)';
               setTimeout(() => {
-                status.style.transform = 'scale(1)';
+                if (hasLongPressed && !isDragging) status.style.transform = initialTransform;
               }, 200);
 
               showConfigPanel();
@@ -4183,34 +4274,50 @@
         const clientX = e.type === 'touchmove' ? e.touches[0].clientX : e.clientX; const clientY = e.type === 'touchmove' ? e.touches[0].clientY : e.clientY; const dx = clientX - startX;
         const dy = clientY - startY;
         if (!isDragging && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
-          isDragging = true; if (longPressTimer) clearTimeout(longPressTimer);
+          isDragging = true; if (longPressTimer) {
+            clearTimeout(longPressTimer); longPressTimer = null;
+          }
+          const rect = status.getBoundingClientRect(); dragScaleX = status.offsetWidth ? rect.width / status.offsetWidth : 1; dragScaleY = status.offsetHeight ? rect.height / status.offsetHeight : 1;
+          initialLeft = rect.left / dragScaleX; initialTop = rect.top / dragScaleY;
+          status.style.transition = 'none'; status.style.transform = 'none'; status.style.bottom = 'auto'; status.style.right = 'auto'; status.style.top = initialTop + 'px'; status.style.left = initialLeft + 'px';
+          status.getBoundingClientRect();
         }
 
         if (isDragging) {
-          if (e.type === 'touchmove') e.preventDefault(); let newLeft = initialLeft + dx; let newTop = initialTop + dy;
-          newLeft = Math.max(0, Math.min(window.innerWidth - status.offsetWidth, newLeft)); newTop = Math.max(0, Math.min(window.innerHeight - status.offsetHeight, newTop));
+          if (e.type === 'touchmove') e.preventDefault(); let newLeft = initialLeft + dx / dragScaleX; let newTop = initialTop + dy / dragScaleY;
+          newLeft = Math.max(0, Math.min(window.innerWidth / dragScaleX - status.offsetWidth, newLeft)); newTop = Math.max(0, Math.min(window.innerHeight / dragScaleY - status.offsetHeight, newTop));
           status.style.left = newLeft + 'px'; status.style.top = newTop + 'px';
         }
       }
 
       function endDrag(e) {
-        if (longPressTimer) clearTimeout(longPressTimer);
+        if (longPressTimer) {
+          clearTimeout(longPressTimer); longPressTimer = null;
+        }
 
         if (e.type === 'touchend') e.preventDefault(); document.removeEventListener('mousemove', onDrag); document.removeEventListener('mouseup', endDrag);
         document.removeEventListener('touchmove', onDrag); document.removeEventListener('touchend', endDrag); document.removeEventListener('touchcancel', endDrag); status.style.cursor = 'grab';
-        status.style.transition = 'opacity 0.2s, text-shadow 0.2s, transform 0.2s, left 0.15s ease, right 0.15s ease, top 0.15s ease, color 0.2s';
         if (e.type === 'touchcancel') {
-          applyBubbleStatePosition(status); return;
+          if (isDragging) {
+            status.style.transition = 'none';
+            if (currentConfig.bubbleState) applyBubbleStatePosition(status);
+            else if (initialStyle) {
+              status.style.top = initialStyle.top; status.style.left = initialStyle.left; status.style.right = initialStyle.right; status.style.bottom = initialStyle.bottom; status.style.transform = initialStyle.transform;
+            }
+            requestAnimationFrame(() => { status.style.transition = baseTransition; });
+          }
+          isDragging = false; return;
         }
 
         if (isDragging) {
-          const rect = status.getBoundingClientRect(); const centerX = rect.left + rect.width / 2; const isLeftHalf = centerX < window.innerWidth / 2;
+          status.style.transition = moveTransition;
+          const rect = status.getBoundingClientRect(); const sy = status.offsetHeight ? rect.height / status.offsetHeight : 1; const centerX = rect.left + rect.width / 2; const isLeftHalf = centerX < window.innerWidth / 2;
           if (isLeftHalf) {
             status.style.left = '5px'; status.style.right = 'auto';
           } else {
             status.style.left = 'auto'; status.style.right = '5px';
           }
-          let newTop = rect.top; if (newTop < 5) newTop = 5; if (newTop + rect.height > window.innerHeight - 5) newTop = window.innerHeight - rect.height - 5; status.style.top = newTop + 'px';
+          const minTop = 5 / sy, maxTop = Math.max(minTop, (window.innerHeight - 5) / sy - status.offsetHeight); let newTop = Math.min(Math.max(rect.top / sy, minTop), maxTop); status.style.top = newTop + 'px';
           adoptStoredConfigBeforeWrite();
           currentConfig.bubbleState = {
             top: status.style.top,
@@ -4219,23 +4326,20 @@
             isLeftHalf
           };
           persistConfig(false); refreshBubbleContent(status);
-        } else {
-          applyBubbleStatePosition(status);
-
-          if (!hasLongPressed) {
-            if (currentConfig.bubbleAction === 'toggleHidden') {
-              toggleHiddenResults();
-            } else {
-              setTimeout(() => {
-                const action = resolveBubblePanelAction();
-                if (action === 'closeAll') closeAllSerhPanels();
-                else if (action === 'stats') showStatsPanel();
-                else if (action === 'selectors') showSelectorPanel();
-                else if (action === 'panel') showConfigPanel();
-              }, 50);
-            }
+        } else if (!hasLongPressed) {
+          if (currentConfig.bubbleAction === 'toggleHidden') {
+            toggleHiddenResults();
+          } else {
+            setTimeout(() => {
+              const action = resolveBubblePanelAction();
+              if (action === 'closeAll') closeAllSerhPanels();
+              else if (action === 'stats') showStatsPanel();
+              else if (action === 'selectors') showSelectorPanel();
+              else if (action === 'panel') showConfigPanel();
+            }, 50);
           }
         }
+        isDragging = false;
       }
 
       document.body.appendChild(status);
@@ -4246,12 +4350,12 @@
       }
     }
 
-    applyBubbleSize(status); status.dataset.blockedCount = blocked; updateBubbleContent(status, blocked);
+    applyBubbleSize(status); status.dataset.serhlBlockedCount = blocked; updateBubbleContent(status, blocked);
   }
 
   function toggleHiddenResults() {
     showHiddenResults = !showHiddenResults;
-    document.querySelectorAll('[data-is-blocked="true"]').forEach(el => {
+    document.querySelectorAll('[data-serhl-blocked="true"]').forEach(el => {
       saveOriginalDisplay(el); if (showHiddenResults) restoreOriginalDisplay(el); else el.style.display = blockedShown() ? '' : 'none'; setResultExtraElementsVisible(el, showHiddenResults);
       if (showHiddenResults) {
         el.classList.remove('serhl-blocked-collapsed'); el.classList.add('serhl-blocked-visible'); restoreResultCollapse(el); const engine = getSearchEngine(); const link = getResultLink(el, engine);
@@ -4283,7 +4387,7 @@
       document.querySelectorAll(hideSel('grid', GRID_HIDE_ATTR)).forEach(recheckGridCell);
       if (!blockedShown()) {
         document.querySelectorAll(hideSel('grid', GRID_HIDE_ATTR)).forEach(cell => { cell.style.display = 'none'; });        const engine = getSearchEngine(); const def = resolvePageDef(engine);
-        if (def.grid) document.querySelectorAll('[data-is-blocked="true"]').forEach(el => markResultGridSlot(el, engine, def));
+        if (def.grid) document.querySelectorAll('[data-serhl-blocked="true"]').forEach(el => markResultGridSlot(el, engine, def));
       }
     }
     const status = document.getElementById('serhl-status');
@@ -4300,6 +4404,8 @@
     const fingerprint = JSON.stringify(currentConfig.rules || []);
     if (fingerprint !== _rulesFingerprint) { _rulesRevision++; _rulesFingerprint = fingerprint; }
     GM_setValue(CONFIG_KEY, currentConfig);
+    savePrefs(currentConfig);
+    try { _configStoreSignature = getConfigStoreSignature(); } catch (_) {}
   }
 
   function setConfigField(key, value, apply) {
@@ -4322,6 +4428,11 @@
   const INVERTED_SETTINGS_CHECKBOXES = new Set(['serhl-set-disable-block']);
 
   function applyDarkModeClass() {
+    if (!isEngineSite() && !isSerhlPanelOpen()) {
+      if (document.body && document.body.classList) document.body.classList.remove('serhl-dark-on');
+      return;
+    }
+    if (typeof _configLoaded !== 'undefined' && !_configLoaded && !_engineSiteSetup) return;
     const mode = currentConfig.darkMode === 'light' || currentConfig.darkMode === 'dark' ? currentConfig.darkMode : 'system';
     const dark = mode === 'dark' || (mode === 'system' && !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches));
     if (document.body) document.body.classList.toggle('serhl-dark-on', dark);
@@ -4357,12 +4468,13 @@
   }
 
   function applyCollapseMode() {
+    if (typeof _engineSiteSetup !== 'undefined' && !_engineSiteSetup) return;
     const on = currentConfig.collapseMode === true;
     if (document.body) document.body.classList.toggle('serhl-collapse-on', on);
     if (on) ensureCollapseStyle(); else if (_collapseStyleEl) { _collapseStyleEl.remove(); _collapseStyleEl = null; }
   }
 
-  function applyGlobalConfigUi() { applyDarkModeClass(); applyUiScale(); applyCollapseMode(); }
+  function applyGlobalConfigUi() { applyDarkModeClass(); applyUiScale(); if (typeof _engineSiteSetup === 'undefined' || _engineSiteSetup) applyCollapseMode(); }
 
   function applyConfigToMainPanel(syncRules = true) {
     applyGlobalConfigUi(); if (!document.getElementById('serhl-panel')) return;
@@ -4433,6 +4545,7 @@
   }
 
   function showStatsPanel() {
+    if (typeof ensureConfigLoaded === 'function') ensureConfigLoaded();
     const panel = document.getElementById('serhl-panel');
     if (!panel || panel._fading) showConfigPanel();
     const statsPanel = document.getElementById('serhl-stats-panel');
@@ -4495,9 +4608,10 @@
       const ruleMap = sourceStats.rules; const entry = ruleMap.get(rule) || { count: 0, type }; ruleMap.set(rule, entry); entry.count++;
     };
     results.forEach(result => {
-      const blockedRule = (result.dataset.matchedRule || '').trim(); if (blockedRule) addRuleHit(blockedRule, result.dataset.matchedSourceKey || result.dataset.matchedSource, null, result);
-      const wlRule = (result.dataset.whitelistRule || '').trim(); if (wlRule) addRuleHit(wlRule, result.dataset.whitelistSourceKey || result.dataset.whitelistSource, t('whitelistRules'), result);
-      const hlRule = (result.dataset.highlightRule || '').trim(); if (hlRule) addRuleHit(hlRule, result.dataset.highlightSourceKey || result.dataset.highlightSource, t('highlightRules'), result);
+      const resultMeta = getResultMatchMeta(result);
+      const blockedRule = (resultMeta.matchedRule || '').trim(); if (blockedRule) addRuleHit(blockedRule, resultMeta.matchedSourceKey || resultMeta.matchedSource, null, result);
+      const wlRule = (resultMeta.whitelistRule || '').trim(); if (wlRule) addRuleHit(wlRule, resultMeta.whitelistSourceKey || resultMeta.whitelistSource, t('whitelistRules'), result);
+      const hlRule = (resultMeta.highlightRule || '').trim(); if (hlRule) addRuleHit(hlRule, resultMeta.highlightSourceKey || resultMeta.highlightSource, t('highlightRules'), result);
     });
 
     const ruleErrorsArray = [...ruleErrors].map(([rule, errors]) => ({
@@ -4584,6 +4698,7 @@
   }
 
   function showConfigPanel() {
+    if (typeof ensureConfigLoaded === 'function') ensureConfigLoaded();
     const clearPanelCloseTimers = () => {
       if (_panelCloseTimer) {
         clearTimeout(_panelCloseTimer); _panelCloseTimer = null;
@@ -4744,7 +4859,7 @@
       });
     }
 
-    const closeZoneSelector = '#serhl-status, #serhl-hlcolor-panel, #serhl-selector-panel, #serhl-block-confirm-dialog, #serhl-export-menu, #serhl-settings-panel, .serhl-quick-block';
+    const closeZoneSelector = '#serhl-status, #serhl-blockstats-panel, #serhl-hlcolor-panel, #serhl-selector-panel, #serhl-block-confirm-dialog, #serhl-export-menu, #serhl-settings-panel, .serhl-quick-block';
     const isPanelZone = (target) => panel.contains(target) || !!(target.closest && target.closest(closeZoneSelector)); let pressStartedInside = false;
     const pressHandler = (e) => {
       if (e.isTrusted === false) return; pressStartedInside = isPanelZone(e.target);
@@ -4944,7 +5059,7 @@
     if (showHiddenResults) {
       showHiddenResults = false;
       if (!blockedShown()) {
-        document.querySelectorAll('[data-is-blocked="true"]').forEach(el => {
+        document.querySelectorAll('[data-serhl-blocked="true"]').forEach(el => {
           el.style.display = 'none'; el.classList.remove('serhl-blocked-visible'); el.classList.remove('serhl-blocked-collapsed'); setResultExtraElementsVisible(el, false); removeMatchedRuleLabel(el); restoreResultCollapse(el);
         });
         document.querySelectorAll(hideSel('group', GROUP_HIDE_ATTR)).forEach(parent => { parent.style.display = 'none'; });
@@ -4954,6 +5069,7 @@
   }
 
   function showSettingsPanel() {
+    if (typeof ensureConfigLoaded === 'function') ensureConfigLoaded();
     const opened = openPanel('serhl-settings-panel', { width: 'max-content' });
     if (!opened) return;
     const { panel, closePanel } = opened;
@@ -5016,7 +5132,7 @@
               { id: 'serhl-set-collapse-mode', labelKey: 'collapseMode', checked: currentConfig.collapseMode === true },
               { id: 'serhl-set-highlight-whitelist', labelKey: 'highlightWhitelist', checked: currentConfig.highlightWhitelist === true }
             ])}
-            <div style="display: flex; gap: 8px; margin: 0; padding: 0;">
+            <div style="display: flex; gap: 8px; margin: 2px 0 0; padding: 0;">
                 ${settingsSelect('serhl-set-ui-scale', 'uiScale', [['s', t('scaleM')], ['l', t('scaleL')], ['xl', t('scaleXL')], ['xxl', t('scaleXXL')]], ['s', 'xl', 'xxl'].includes(currentConfig.uiScale) ? currentConfig.uiScale : 'l')}
                 ${settingsSelect('serhl-set-dark-mode', 'darkMode', [['system', t('darkSystem')], ['light', t('darkLight')], ['dark', t('darkDark')]], ['light', 'dark'].includes(currentConfig.darkMode) ? currentConfig.darkMode : 'system')}
             </div>
@@ -5044,11 +5160,11 @@
       { id: 'serhl-set-block-domain', apply: null },
       { id: 'serhl-set-block-confirm', apply: null },
       { id: 'serhl-set-show-source', apply: () => {
-        document.querySelectorAll('[data-is-blocked="true"]').forEach(el => {
+        document.querySelectorAll('[data-serhl-blocked="true"]').forEach(el => {
           if (currentConfig.showMatchedSource === false) removeMatchedRuleLabel(el); else if (showHiddenResults) addMatchedRuleLabel(el);
         });
       } },
-      { id: 'serhl-set-show-bubble', apply: () => { updateStatus(document.querySelectorAll('[data-is-blocked="true"]').length); } },
+      { id: 'serhl-set-show-bubble', apply: () => { updateStatus(document.querySelectorAll('[data-serhl-blocked="true"]').length); } },
       { id: 'serhl-set-show-count', apply: () => refreshBubbleContent() },
       { id: 'serhl-set-panel-centered', apply: () => {
         applyPanelPosition(document.getElementById('serhl-panel')); applyPanelPosition(document.getElementById('serhl-settings-panel'));
@@ -5116,6 +5232,7 @@
   }
 
   function showHighlightColorPanel() {
+    if (typeof ensureConfigLoaded === 'function') ensureConfigLoaded();
     const opened = openPanel('serhl-hlcolor-panel', { width: 'auto; max-width: 350px' });
     if (!opened) return;
     const { panel, closePanel } = opened;
@@ -5936,7 +6053,311 @@
     });
   }
 
+  const BLOCK_STATS_MAX_AGE_DAYS = 400, BLOCK_STATS_PANEL_HEIGHT = 338;
+  let _blockStatsPending = null, _blockStatsFlushTimer = null;
+  function blockStatsDateKey(date) {
+    const d = date instanceof Date ? date : new Date(date);
+    if (!d || isNaN(d.getTime())) return '';
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function blockStatsParseDate(key) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ''));
+    if (!m) return null;
+    const y = Number(m[1]), mo = Number(m[2]), da = Number(m[3]);
+    const d = new Date(y, mo - 1, da);
+    if (d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== da) return null;
+    return d;
+  }
+  function blockStatsGetStored() {
+    let raw = null;
+    try { raw = GM_getValue(BLOCK_STATS_KEY, null); } catch (e) { return {}; }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const clean = {};
+    for (const day of Object.keys(raw)) {
+      if (!blockStatsParseDate(day)) continue;
+      const per = raw[day]; if (!per || typeof per !== 'object' || Array.isArray(per)) continue;
+      const dayMap = {};
+      for (const domain of Object.keys(per)) {
+        const n = Number(per[domain]);
+        if (Number.isFinite(n) && n > 0) dayMap[String(domain).toLowerCase()] = Math.floor(n);
+      }
+      if (Object.keys(dayMap).length) clean[day] = dayMap;
+    }
+    return clean;
+  }
+  function blockStatsPrune(data) {
+    const cutoff = blockStatsDateKey(new Date(Date.now() - BLOCK_STATS_MAX_AGE_DAYS * 86400000));
+    for (const day of Object.keys(data)) if (day < cutoff) delete data[day];
+  }
+  function blockStatsFlush() {
+    if (_blockStatsFlushTimer) { clearTimeout(_blockStatsFlushTimer); _blockStatsFlushTimer = null; }
+    const pending = _blockStatsPending; _blockStatsPending = null;
+    if (!pending) return;
+    try {
+      const data = blockStatsGetStored();
+      for (const day of Object.keys(pending)) {
+        const dayMap = data[day] || (data[day] = {});
+        for (const domain of Object.keys(pending[day])) dayMap[domain] = (dayMap[domain] || 0) + pending[day][domain];
+      }
+      blockStatsPrune(data);
+      GM_setValue(BLOCK_STATS_KEY, data);
+    } catch (e) {}
+  }
+  function blockStatsClear() {
+    if (_blockStatsFlushTimer) { clearTimeout(_blockStatsFlushTimer); _blockStatsFlushTimer = null; }
+    _blockStatsPending = null;
+    try { GM_setValue(BLOCK_STATS_KEY, {}); } catch (e) {}
+  }
+  function recordBlockedDomain(domain) {
+    try {
+      if (!currentConfig || currentConfig.blockStats === false) return;
+      const day = blockStatsDateKey(new Date()); if (!day) return;
+      const key = String(domain || '').trim().toLowerCase() || '__unknown__';
+      if (!_blockStatsPending) _blockStatsPending = {};
+      const dayMap = _blockStatsPending[day] || (_blockStatsPending[day] = {});
+      dayMap[key] = (dayMap[key] || 0) + 1;
+      if (!_blockStatsFlushTimer) _blockStatsFlushTimer = setTimeout(() => { _blockStatsFlushTimer = null; blockStatsFlush(); }, 150);
+    } catch (e) {}
+  }
+  function blockStatsPeriodRange(period, now = new Date()) {
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (period === 'week') {
+      const start = new Date(today); start.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+      return { start: blockStatsDateKey(start), end: blockStatsDateKey(today) };
+    }
+    if (period === 'lastMonth') {
+      return { start: blockStatsDateKey(new Date(today.getFullYear(), today.getMonth() - 1, 1)), end: blockStatsDateKey(new Date(today.getFullYear(), today.getMonth(), 0)) };
+    }
+    if (period === 'month') return { start: blockStatsDateKey(new Date(today.getFullYear(), today.getMonth(), 1)), end: blockStatsDateKey(today) };
+    if (period === 'year') return { start: blockStatsDateKey(new Date(today.getFullYear(), 0, 1)), end: blockStatsDateKey(today) };
+    return { start: blockStatsDateKey(today), end: blockStatsDateKey(today) };
+  }
+  function blockStatsListDays(startKey, endKey) {
+    const start = blockStatsParseDate(startKey), end = blockStatsParseDate(endKey);
+    if (!start || !end) return [];
+    if (start > end) return blockStatsListDays(endKey, startKey);
+    const days = []; const cur = new Date(start.getFullYear(), start.getMonth(), start.getDate()); let guard = 0;
+    while (cur <= end && guard++ < 100000) { days.push(blockStatsDateKey(cur)); cur.setDate(cur.getDate() + 1); }
+    return days;
+  }
+  function blockStatsCollect(startKey, endKey, data, period = '') {
+    const days = blockStatsListDays(startKey, endKey);
+    const domainTotals = new Map(), dayTotals = new Map();
+    for (const day of days) {
+      const per = data[day]; let total = 0;
+      if (per) for (const domain of Object.keys(per)) {
+        const n = per[domain] || 0; total += n;
+        domainTotals.set(domain, (domainTotals.get(domain) || 0) + n);
+      }
+      dayTotals.set(day, total);
+    }
+    const buckets = [];
+    const startDate = days.length ? blockStatsParseDate(days[0]) : null;
+    const endDate = days.length ? blockStatsParseDate(days[days.length - 1]) : null;
+    const spansOverYear = !!(startDate && endDate && endDate > new Date(startDate.getFullYear() + 1, startDate.getMonth(), startDate.getDate()));
+    const useWeekly = period === 'month' || period === 'lastMonth' || (period === '' && days.length > 31);
+    if (period === '' && spansOverYear) {
+      const yearTotals = new Map();
+      for (const day of days) { const yk = day.slice(0, 4); yearTotals.set(yk, (yearTotals.get(yk) || 0) + (dayTotals.get(day) || 0)); }
+      for (const yk of yearTotals.keys()) buckets.push({ key: yk, label: yk, value: yearTotals.get(yk) || 0 });
+    } else if (useWeekly && days.length) {
+      const weekTotals = new Map();
+      for (const day of days) {
+        const d = blockStatsParseDate(day);
+        const weekStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()); weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+        const wk = blockStatsDateKey(weekStart);
+        weekTotals.set(wk, (weekTotals.get(wk) || 0) + (dayTotals.get(day) || 0));
+      }
+      for (const wk of weekTotals.keys()) {
+        const labelDate = wk < startKey ? blockStatsParseDate(startKey) : blockStatsParseDate(wk);
+        const label = `${labelDate.getMonth() + 1}/${labelDate.getDate()}`;
+        buckets.push({ key: wk, label, value: weekTotals.get(wk) || 0 });
+      }
+    } else if (period === 'year') {
+      const year = (startDate || new Date()).getFullYear();
+      const monthTotals = new Map();
+      for (const day of days) { const mk = day.slice(0, 7); monthTotals.set(mk, (monthTotals.get(mk) || 0) + (dayTotals.get(day) || 0)); }
+      for (let m = 1; m <= 12; m++) {
+        const mk = `${year}-${String(m).padStart(2, '0')}`;
+        buckets.push({ key: mk, label: t('blockStatsMonthUnit', { m }), value: monthTotals.get(mk) || 0 });
+      }
+    } else if (days.length <= 62) {
+      const weekdayNames = String(t('blockStatsWeekdays') || '').split(',');
+      const useWeekday = days.length > 1 && days.length <= 7;
+      for (const day of days) {
+        const d = blockStatsParseDate(day);
+        const label = useWeekday && weekdayNames[d.getDay()] ? weekdayNames[d.getDay()] : `${d.getMonth() + 1}/${d.getDate()}`;
+        buckets.push({ key: day, label, value: dayTotals.get(day) || 0 });
+      }
+    } else {
+      const monthTotals = new Map();
+      for (const day of days) { const mk = day.slice(0, 7); monthTotals.set(mk, (monthTotals.get(mk) || 0) + (dayTotals.get(day) || 0)); }
+      if (monthTotals.size <= 24) {
+        for (const mk of monthTotals.keys()) {
+          const m = Number(mk.slice(5, 7));
+          buckets.push({ key: mk, label: t('blockStatsMonthUnit', { m }), value: monthTotals.get(mk) || 0 });
+        }
+      } else {
+        const yearTotals = new Map();
+        for (const day of days) { const yk = day.slice(0, 4); yearTotals.set(yk, (yearTotals.get(yk) || 0) + (dayTotals.get(day) || 0)); }
+        for (const yk of yearTotals.keys()) buckets.push({ key: yk, label: yk, value: yearTotals.get(yk) || 0 });
+      }
+    }
+    return { days, domainTotals, buckets };
+  }
+  function blockStatsSmoothPath(points) {
+    const n = points.length;
+    if (!n) return '';
+    if (n === 1) return `M ${points[0].x.toFixed(2)} ${points[0].y.toFixed(2)}`;
+    const dx = [], slopes = new Array(n);
+    for (let i = 0; i < n - 1; i++) dx.push((points[i + 1].y - points[i].y) / (points[i + 1].x - points[i].x || 1));
+    slopes[0] = dx[0]; slopes[n - 1] = dx[n - 2];
+    for (let i = 1; i < n - 1; i++) {
+      const a = dx[i - 1], b = dx[i];
+      if (a === 0 || b === 0 || (a > 0) !== (b > 0)) slopes[i] = 0;
+      else slopes[i] = 2 * a * b / (a + b);
+    }
+    let d = `M ${points[0].x.toFixed(2)} ${points[0].y.toFixed(2)}`;
+    for (let i = 0; i < n - 1; i++) {
+      const p0 = points[i], p1 = points[i + 1], h = p1.x - p0.x;
+      const c1x = p0.x + h / 3, c2x = p1.x - h / 3;
+      const lo = Math.min(p0.y, p1.y), hi = Math.max(p0.y, p1.y);
+      const c1y = Math.min(hi, Math.max(lo, p0.y + slopes[i] * h / 3));
+      const c2y = Math.min(hi, Math.max(lo, p1.y - slopes[i + 1] * h / 3));
+      d += ` C ${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`;
+    }
+    return d;
+  }
+  function blockStatsBuildSvg(buckets, height = 150) {
+    if (!buckets || !buckets.length) return '';
+    const W = 300, H = height > 0 ? height : 150, padL = 14, padR = 8, padT = 13, padB = 22;
+    const plotW = W - padL - padR, plotH = H - padT - padB, baseY = padT + plotH;
+    const values = buckets.map(b => b.value); let maxData = 1;
+    for (const v of values) if (v > maxData) maxData = v;
+    const step = Math.max(10, Math.ceil(maxData / 4 / 10) * 10);
+    const yMax = Math.max(step, Math.ceil(maxData / step) * step);
+    const tickCount = Math.max(1, Math.round(yMax / step));
+    const n = buckets.length, slot = plotW / n;
+    const barW = Math.max(1.5, Math.min(18, slot * 0.58));
+    const valueFont = n <= 10 ? 9 : (n <= 20 ? 7.5 : 6.5);
+    const parts = [];
+    parts.push(`<defs><clipPath id="serhl-blockstats-clip"><rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}"/></clipPath></defs>`);
+    for (let i = 0; i <= tickCount; i++) {
+      const val = i * step;
+      const y = baseY - (val / yMax) * plotH;
+      if (i > 0) parts.push(`<line x1="${padL}" y1="${y.toFixed(2)}" x2="${W - padR}" y2="${y.toFixed(2)}" style="stroke:var(--serhl-border,#e2e8f0);stroke-width:0.5;opacity:0.8;" stroke-dasharray="2 3"/>`);
+      parts.push(`<text x="${padL - 4}" y="${(y + 2.5).toFixed(2)}" text-anchor="end" font-size="8" style="fill:var(--serhl-faint,#718096);">${val}</text>`);
+    }
+    parts.push(`<line x1="${padL}" y1="${baseY}" x2="${W - padR}" y2="${baseY}" style="stroke:var(--serhl-faint,#718096);stroke-width:0.8;opacity:0.75;"/>`);
+    parts.push(`<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${baseY}" style="stroke:var(--serhl-faint,#718096);stroke-width:0.8;opacity:0.75;"/>`);
+    buckets.forEach((b, i) => {
+      if (b.value <= 0) return;
+      const h = Math.max(0, (b.value / yMax) * plotH);
+      const x = padL + slot * i + (slot - barW) / 2;
+      const y = baseY - h;
+      parts.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${barW.toFixed(2)}" height="${h.toFixed(2)}" rx="1.5" style="fill:var(--serhl-chart-bar,var(--serhl-accent,#2c5282));"><title>${escHtml(b.label)}: ${escHtml(t('blockStatsTimes', { count: b.value }))}</title></rect>`);
+      parts.push(`<text x="${(x + barW / 2).toFixed(2)}" y="${(y - 5).toFixed(2)}" text-anchor="middle" font-size="${valueFont}" style="fill:var(--serhl-fg,#2d3748);font-weight:600;">${b.value}</text>`);
+    });
+    const pts = values.map((v, i) => ({ x: padL + slot * i + slot / 2, y: Math.min(baseY, baseY - (v / yMax) * plotH + 1) }));
+    if (pts.length) {
+      parts.push(`<path d="${blockStatsSmoothPath(pts)}" clip-path="url(#serhl-blockstats-clip)" style="fill:none;stroke:var(--serhl-chart-curve,#1a365d);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;"/>`);
+    }
+    const showAllLabels = n <= 12 && buckets.every(b => String(b.label).length <= 3);
+    const labelStep = Math.max(1, Math.ceil(n / (showAllLabels ? 12 : 7)));
+    for (let i = 0; i < n; i += labelStep) {
+      const x = padL + slot * i + slot / 2;
+      parts.push(`<text x="${x.toFixed(2)}" y="${(H - 6).toFixed(2)}" text-anchor="middle" font-size="9" style="fill:var(--serhl-faint,#718096);">${escHtml(buckets[i].label)}</text>`);
+    }
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="xMinYMin meet" style="display:block;width:100%;height:100%;overflow:visible;" role="img">${parts.join('')}</svg>`;
+  }
+
+  function showBlockStatsPanel() {
+    if (typeof ensureConfigLoaded === 'function') ensureConfigLoaded();
+    if (typeof blockStatsFlush === 'function') blockStatsFlush();
+    const opened = openPanel('serhl-blockstats-panel', { width: '320px' });
+    if (!opened) return;
+    const { panel, closePanel } = opened;
+    panel.style.maxWidth = 'calc(100vw - 24px)';
+    panel.style.height = `${BLOCK_STATS_PANEL_HEIGHT}px`;
+    const todayKey = blockStatsDateKey(new Date());
+    const ranges = [['week', 'blockStatsRangeWeek'], ['month', 'blockStatsRangeMonth'], ['lastMonth', 'blockStatsRangeLastMonth'], ['year', 'blockStatsRangeYear']];
+    let activePeriod = 'week';
+    let range = blockStatsPeriodRange('week');
+    let rangeStart = range.start, rangeEnd = range.end;
+    panel.innerHTML = `
+      <div style="display:flex;align-items:center;gap:10px;margin:0 0 10px;">
+        <h3 style="margin:0;font-size:14px;line-height:1.2;font-weight:600;color:var(--serhl-fg);">${escHtml(t('blockStatsTitle'))}</h3>
+        <span id="serhl-blockstats-close" role="button" title="${escHtml(t('close'))}" style="cursor:pointer;font-size:12px;line-height:1;margin:0 0 0 auto;padding:0;flex:0 0 auto;">❌</span>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 6px;">
+        <select id="serhl-blockstats-range" aria-label="${escHtml(t('blockStatsRangeWeek'))}" style="min-width:92px;margin:0;height:26px;padding:3px 6px;font-size:12px;font-family:inherit;border:1px solid var(--serhl-input-border);border-radius:4px;background:var(--serhl-input-bg);color:var(--serhl-fg);cursor:pointer;outline:none;box-sizing:border-box;">
+          ${ranges.map(([id, key]) => `<option value="${id}"${id === activePeriod ? ' selected' : ''}>${escHtml(t(key))}</option>`).join('')}
+        </select>
+        <label style="display:flex;align-items:center;gap:0;cursor:pointer;font-size:12px;color:var(--serhl-label);white-space:nowrap;margin:0;">
+          ${switchControl('serhl-blockstats-enabled', currentConfig.blockStats !== false)}
+          <span style="margin:0;padding:0;">${escHtml(t('blockStatsEnable'))}</span>
+        </label>
+      </div>
+      <div id="serhl-blockstats-chart" style="width:100%;flex:1 1 0%;min-height:0;"></div>
+      <div style="display:flex;align-items:center;justify-content:flex-start;gap:6px;margin-top:10px;">
+        <button id="serhl-blockstats-reset" class="serhl-button" title="${escHtml(t('blockStatsReset'))}" aria-label="${escHtml(t('blockStatsReset'))}" style="height:26px !important;padding:0 2px !important;font-size:17px !important;line-height:1 !important;flex:0 0 auto;background:transparent !important;">🔃</button>
+        <input type="date" id="serhl-blockstats-from" value="${rangeStart}" max="${todayKey}" aria-label="${escHtml(t('blockStatsFrom'))}" style="width:106px;min-width:0;height:26px;padding:2px 4px;font-size:11px;font-family:inherit;border:1px solid var(--serhl-input-border);border-radius:4px;background:var(--serhl-input-bg);color:var(--serhl-fg);outline:none;box-sizing:border-box;">
+        <span style="color:var(--serhl-faint);">—</span>
+        <input type="date" id="serhl-blockstats-to" value="${rangeEnd}" max="${todayKey}" aria-label="${escHtml(t('blockStatsTo'))}" style="width:106px;min-width:0;height:26px;padding:2px 4px;font-size:11px;font-family:inherit;border:1px solid var(--serhl-input-border);border-radius:4px;background:var(--serhl-input-bg);color:var(--serhl-fg);outline:none;box-sizing:border-box;">
+      </div>
+    `;
+    const fromInput = document.getElementById('serhl-blockstats-from');
+    const toInput = document.getElementById('serhl-blockstats-to');
+    const chartEl = document.getElementById('serhl-blockstats-chart');
+    const rangeSelect = document.getElementById('serhl-blockstats-range');
+    const enabledSwitch = document.getElementById('serhl-blockstats-enabled');
+    const render = () => {
+      if (rangeSelect) {
+        if (activePeriod) rangeSelect.value = activePeriod;
+        else rangeSelect.selectedIndex = -1;
+      }
+      if (fromInput) fromInput.value = rangeStart;
+      if (toInput) toInput.value = rangeEnd;
+      const summary = blockStatsCollect(rangeStart, rangeEnd, blockStatsGetStored(), activePeriod);
+      if (chartEl) {
+        const chartHeight = chartEl.clientWidth > 0 && chartEl.clientHeight > 0 ? 300 * chartEl.clientHeight / chartEl.clientWidth : 150;
+        const svg = blockStatsBuildSvg(summary.buckets, chartHeight);
+        chartEl.innerHTML = svg || `<div style="display:flex;align-items:center;justify-content:center;height:100%;font-size:11px;color:var(--serhl-faint);">${escHtml(t('blockStatsEmpty'))}</div>`;
+      }
+    };
+    const applyPeriod = (period) => {
+      activePeriod = period; const r = blockStatsPeriodRange(period);
+      rangeStart = r.start; rangeEnd = r.end; render();
+    };
+    if (rangeSelect) rangeSelect.addEventListener('change', function() {
+      const period = this.value;
+      if (ranges.some(([id]) => id === period)) applyPeriod(period);
+    });
+    const onDateChange = () => {
+      let a = fromInput ? fromInput.value : rangeStart; let b = toInput ? toInput.value : rangeEnd;
+      if (!blockStatsParseDate(a)) a = rangeStart; if (!blockStatsParseDate(b)) b = rangeEnd;
+      if (a > b) { const tmp = a; a = b; b = tmp; }
+      rangeStart = a; rangeEnd = b; activePeriod = ''; render();
+    };
+    if (fromInput) fromInput.addEventListener('change', onDateChange);
+    if (toInput) toInput.addEventListener('change', onDateChange);
+    if (enabledSwitch) enabledSwitch.addEventListener('change', function() {
+      if (typeof blockStatsFlush === 'function') blockStatsFlush();
+      setConfigField('blockStats', !!this.checked);
+    });
+    const resetBtn = document.getElementById('serhl-blockstats-reset');
+    if (resetBtn) resetBtn.addEventListener('click', () => {
+      if (!confirm(t('blockStatsResetConfirm'))) return;
+      blockStatsClear();
+      render();
+    });
+    const closeBtn = document.getElementById('serhl-blockstats-close');
+    if (closeBtn) closeBtn.onclick = (e) => { if (e && e.stopPropagation) e.stopPropagation(); closePanel(); };
+    render();
+  }
+
   function showSelectorPanel() {
+    if (typeof ensureConfigLoaded === 'function') ensureConfigLoaded();
     hideStatsPanel();
     const opened = openPanel('serhl-selector-panel');
     if (!opened) return;
@@ -6189,9 +6610,11 @@
   let _menuCommandIds = [];
   function registerMenu() {
     _menuCommandIds.forEach(id => { try { GM_unregisterMenuCommand(id); } catch (e) {} }); _menuCommandIds = [];
-    _menuCommandIds.push(GM_registerMenuCommand(t('menuOpenPanel'), () => showConfigPanel()));
-    _menuCommandIds.push(GM_registerMenuCommand('🖋️ ' + t('menuCustomSelectors'), showSelectorPanel));
-    _menuCommandIds.push(GM_registerMenuCommand(t('menuHighlightColor'), () => showHighlightColorPanel()));
+    const withConfig = (fn) => () => { if (typeof ensureConfigLoaded === 'function') ensureConfigLoaded(); fn(); };
+    _menuCommandIds.push(GM_registerMenuCommand(t('menuOpenPanel'), withConfig(() => showConfigPanel())));
+    _menuCommandIds.push(GM_registerMenuCommand('🖋️ ' + t('menuCustomSelectors'), withConfig(showSelectorPanel)));
+    _menuCommandIds.push(GM_registerMenuCommand(t('menuHighlightColor'), withConfig(() => showHighlightColorPanel())));
+    _menuCommandIds.push(GM_registerMenuCommand(t('menuBlockStats'), withConfig(() => showBlockStatsPanel())));
   }
 
   function bindSearchForm() {
@@ -6204,7 +6627,7 @@
   function syncBodyBindings() {
     if (!_engineSiteSetup || !document.body || _observedBody === document.body) return;
     _observedBody = document.body; _hiddenParentCount = 0;
-    applyDarkModeClass(); applyCollapseMode(); bindSearchForm(); updateStatus(document.querySelectorAll('[data-is-blocked="true"]').length);
+    applyDarkModeClass(); applyCollapseMode(); bindSearchForm(); updateStatus(document.querySelectorAll('[data-serhl-blocked="true"]').length);
   }
 
   function scheduleInitialScan() {
@@ -6216,77 +6639,114 @@
     else window.addEventListener('load', () => { ms ? setTimeout(run, ms) : run(); }, { once: true });
   }
   function ensureEngineSiteSetup() {
-    if (_engineSiteSetup || !isEngineSite()) return; _engineSiteSetup = true; _observedBody = document.body;
-    try { injectGlobalStyles(); buildRuleIndex(); exposeDebugApi(); updateStatus(0); scheduleInitialScan(); } catch (e) { _engineSiteSetup = false; _observedBody = null; throw e; }
+    if (_engineSiteSetup || !isEngineSite()) return;
+    if (typeof ensureConfigLoaded === 'function') ensureConfigLoaded();
+    _engineSiteSetup = true; _observedBody = document.body;
+    try { injectGlobalStyles(); applyDarkModeClass(); applyCollapseMode(); buildRuleIndex(); exposeDebugApi(); updateStatus(0); scheduleInitialScan(); } catch (e) { _engineSiteSetup = false; _observedBody = null; throw e; }
 
     let _pendingRecords = [], _mutationRafPending = false;
+    const isOwnSerhName = (name) => typeof name === 'string' && (name.startsWith('serh-') || name.startsWith('serhl-'));
+    const pageMarkerClasses = new Set(['serh-blocked-visible', 'serh-blocked-collapsed', 'serh-collapse-hide', 'serh-dark-on', 'serh-collapse-on', 'serhl-blocked-visible', 'serhl-blocked-collapsed', 'serhl-collapse-hide', 'serhl-dark-on', 'serhl-collapse-on']);
+    const isSerhOwnedElement = (node) => {
+      if (!node || typeof node !== 'object') return false;
+      if (isOwnSerhName(node.id)) return true;
+      if (node.classList && typeof node.classList.length === 'number') {
+        for (let i = 0; i < node.classList.length; i++) {
+          const c = String(node.classList.item ? node.classList.item(i) : node.classList[i] || '');
+          if (isOwnSerhName(c) && !pageMarkerClasses.has(c)) return true;
+        }
+      } else if (typeof node.className === 'string') {
+        for (const c of node.className.split(/\s+/)) if (isOwnSerhName(c) && !pageMarkerClasses.has(c)) return true;
+      }
+      if (typeof node.hasAttribute === 'function') {
+        try { if (node.hasAttribute('data-serh') || node.hasAttribute('data-serhl')) return true; } catch (_) {}
+      }
+      return false;
+    };
+    const isSerhOwnedNode = (node) => {
+      if (!node || typeof node !== 'object') return false;
+      if (node.nodeType === 3) node = node.parentElement || node.parentNode || null;
+      if (!node || typeof node !== 'object') return false;
+      let cur = node, depth = 0;
+      while (cur && typeof cur === 'object' && depth++ < 32) {
+        if (isSerhOwnedElement(cur)) return true;
+        if (cur.nodeType === 9) break;
+        cur = cur.parentElement || cur.parentNode || null;
+        if (cur && cur.nodeType !== undefined && cur.nodeType !== 1 && cur.nodeType !== 11) break;
+      }
+      return false;
+    };
+    const isSelfOnlyMutation = (m) => {
+      if (!m || typeof m !== 'object') return false;
+      if (m.type === 'attributes') return isSerhOwnedNode(m.target);
+      if (m.type === 'characterData') return isSerhOwnedNode(m.target && (m.target.parentElement || m.target.parentNode));
+      if (m.type === 'childList') {
+        if (isSerhOwnedNode(m.target)) return true;
+        const nodes = [];
+        if (m.addedNodes) for (let i = 0; i < m.addedNodes.length; i++) nodes.push(m.addedNodes[i]);
+        if (m.removedNodes) for (let i = 0; i < m.removedNodes.length; i++) nodes.push(m.removedNodes[i]);
+        return nodes.length > 0 && nodes.every(isSerhOwnedNode);
+      }
+      return false;
+    };
     const flushMutations = () => {
       _mutationRafPending = false; const records = _pendingRecords; _pendingRecords = []; if (!records.length || !_engineSiteSetup) return;
-      syncBodyBindings(); if (!currentConfig.enabled) { _hrefChangedContainers.clear(); _contentChangedContainers.clear(); return; } if (_domObserver) _domObserver.disconnect();
-      try {
-        const rootCmd = getRootCommand(getSearchEngine());
-        for (const m of records) {
-          let node = null;
-          if (m.type === 'attributes') {
-            if (m.attributeName !== 'href') continue; node = m.target;
-          } else if (m.type === 'childList') {
-            if (!m.addedNodes || !m.addedNodes.length) continue; node = m.target;
-          } else if (m.type === 'characterData') {
-            node = m.target ? m.target.parentElement : null;
-          } else {
-            continue;
-          }
-          if (!node || typeof node.closest !== 'function' || !rootCmd) continue; let container = null;
-          try { container = findRootContainer(node, rootCmd); } catch (e) { container = null; }
-          if (!container) continue;
-          if (m.type === 'attributes') {
-            _hrefChangedContainers.add(container);
-          } else if (container.hasAttribute('data-blocker-processed') || container.hasAttribute('data-retry-exhausted')) {
-            _contentChangedContainers.add(container);
-          }
+      syncBodyBindings(); if (!currentConfig.enabled) { _hrefChangedContainers.clear(); _contentChangedContainers.clear(); return; }
+      const rootCmd = getRootCommand(getSearchEngine());
+      for (const m of records) {
+        let node = null;
+        if (m.type === 'attributes') {
+          if (m.attributeName !== 'href') continue; node = m.target;
+        } else if (m.type === 'childList') {
+          if (!m.addedNodes || !m.addedNodes.length) continue; node = m.target;
+        } else if (m.type === 'characterData') {
+          node = m.target ? m.target.parentElement : null;
+        } else {
+          continue;
         }
-        let statusDirty = false;
-        if (_hrefChangedContainers.size) {
-          for (const container of _hrefChangedContainers) {
-            if (!container.isConnected) continue; const cached = _hrefUrlCache.get(container); const link = peekResultLink(container); const rawHref = peekResultRawHref(container, link);
-            if (cached !== undefined && cached.rawHref === rawHref) continue;
-            if (cached !== undefined && peekResultUrl(container, link) === cached.url) { cached.rawHref = rawHref; continue; }
-            reprocessContainer(container); statusDirty = true;
-          }
-          _hrefChangedContainers.clear();
-        }
-        if (_contentChangedContainers.size) {
-          for (const container of _contentChangedContainers) {
-            if (!container.isConnected) continue; if (!container.hasAttribute('data-blocker-processed') && !container.hasAttribute('data-retry-exhausted')) continue; const cachedSig = _resultContentCache.get(container);
-            const currentSig = getResultContentSignature(container); if (currentSig === null || cachedSig === currentSig) continue;
-            reprocessContainer(container); statusDirty = true;
-          }
-          _contentChangedContainers.clear();
-        }
-        if (statusDirty) {
-          updateStatus(document.querySelectorAll('[data-is-blocked="true"]').length);
-        }
-        const hasAddedNodes = records.some(m => m.type === 'childList' && m.addedNodes && m.addedNodes.length > 0);
-        const hasRemovedNodes = records.some(m => m.type === 'childList' && m.removedNodes && m.removedNodes.length > 0);
-        if (hasAddedNodes) scanNewResults(); else if (hasRemovedNodes || statusDirty) reconcileHiddenParents();
-      } finally {
-        if (_engineSiteSetup && _domObserver) {
-          _domObserver.observe(document.documentElement, {
-            childList: true,
-            attributes: true,
-            attributeFilter: ['href'],
-            characterData: true,
-            subtree: true
-          });
+        if (!node || typeof node.closest !== 'function' || !rootCmd) continue; let container = null;
+        try { container = findRootContainer(node, rootCmd); } catch (e) { container = null; }
+        if (!container) continue;
+        if (m.type === 'attributes') {
+          _hrefChangedContainers.add(container);
+        } else if (container.hasAttribute('data-serhl-processed') || container.hasAttribute('data-serhl-retry-exhausted')) {
+          _contentChangedContainers.add(container);
         }
       }
+      let statusDirty = false;
+      if (_hrefChangedContainers.size) {
+        for (const container of _hrefChangedContainers) {
+          if (!container.isConnected) continue; const cached = _hrefUrlCache.get(container); const link = peekResultLink(container); const rawHref = peekResultRawHref(container, link);
+          if (cached !== undefined && cached.rawHref === rawHref) continue;
+          if (cached !== undefined && peekResultUrl(container, link) === cached.url) { cached.rawHref = rawHref; continue; }
+          reprocessContainer(container); statusDirty = true;
+        }
+        _hrefChangedContainers.clear();
+      }
+      if (_contentChangedContainers.size) {
+        for (const container of _contentChangedContainers) {
+          if (!container.isConnected) continue; if (!container.hasAttribute('data-serhl-processed') && !container.hasAttribute('data-serhl-retry-exhausted')) continue; const cachedSig = _resultContentCache.get(container);
+          const currentSig = getResultContentSignature(container); if (currentSig === null || cachedSig === currentSig) continue;
+          reprocessContainer(container); statusDirty = true;
+        }
+        _contentChangedContainers.clear();
+      }
+      if (statusDirty) {
+        updateStatus(document.querySelectorAll('[data-serhl-blocked="true"]').length);
+      }
+      const hasAddedNodes = records.some(m => m.type === 'childList' && m.addedNodes && m.addedNodes.length > 0);
+      const hasRemovedNodes = records.some(m => m.type === 'childList' && m.removedNodes && m.removedNodes.length > 0);
+      if (hasAddedNodes) scanNewResults(); else if (hasRemovedNodes || statusDirty) reconcileHiddenParents();
     };
     _domObserver = new MutationObserver((records) => {
+      const kept = [];
+      for (const r of records) if (!isSelfOnlyMutation(r)) kept.push(r);
+      if (!kept.length) return;
       if (!_mutationRafPending) {
         _mutationRafPending = true;
         if (document.hidden) setTimeout(flushMutations, 500); else requestAnimationFrame(flushMutations);
       }
-      _pendingRecords = _pendingRecords.concat(records);
+      _pendingRecords = _pendingRecords.concat(kept);
       if (_pendingRecords.length > 2000) _pendingRecords = [{ type: 'childList', target: document.body, addedNodes: [1] }];
     });
     _domObserver.observe(document.documentElement, {
@@ -6302,12 +6762,15 @@
 
   function ensureUrlWatcher() {
     if (_urlChangeHandler) return;
-    let lastHref = location.href; let lastCategory = getSearchCategory();
+    let lastHref = location.href; let lastCategory = getSearchCategory(); let lastEngine = getSearchEngine();
+    let lastRoot = rootCommandKey(getRootCommand(lastEngine));
     _urlChangeHandler = () => {
-      const currentHref = location.href; const currentCat = getSearchCategory();
-      if (currentHref !== lastHref || currentCat !== lastCategory) {
-        const hashOnly = currentCat === lastCategory && currentHref.split('#')[0] === lastHref.split('#')[0];
-        lastHref = currentHref; lastCategory = currentCat;
+      const currentHref = location.href; const currentEngine = getSearchEngine(); const currentCat = getSearchCategory();
+      _catDefCacheKey = null; _catDefCache = null;
+      const currentRoot = rootCommandKey(getRootCommand(currentEngine));
+      if (currentHref !== lastHref || currentCat !== lastCategory || currentEngine !== lastEngine || currentRoot !== lastRoot) {
+        const hashOnly = currentEngine === lastEngine && currentCat === lastCategory && currentRoot === lastRoot && currentHref.split('#')[0] === lastHref.split('#')[0];
+        lastHref = currentHref; lastCategory = currentCat; lastEngine = currentEngine; lastRoot = currentRoot;
         if (hashOnly) return;
         resetSelectorCache(); refreshEngineSite();
       }
@@ -6341,10 +6804,12 @@
     }
     _searchForm = null; _searchFormHandler = null; document.querySelectorAll('.serhl-quick-block').forEach(btn => btn.remove());
     const confirmPanel = document.getElementById('serhl-block-confirm-dialog'); if (confirmPanel) confirmPanel.remove(); if (_blockConfirmOutsideHandler) { document.removeEventListener('click', _blockConfirmOutsideHandler, true); _blockConfirmOutsideHandler = null; } restoreAllHiddenParents();
-    document.querySelectorAll('[data-observed]').forEach(el => {
-      resultObserver.unobserve(el); el.removeAttribute('data-observed'); resetResultStyles(el);
+    document.querySelectorAll('[data-serhl-observed]').forEach(el => {
+      resultObserver.unobserve(el); el.removeAttribute('data-serhl-observed'); resetResultStyles(el);
     });
     showHiddenResults = false; _observedSelector = ''; _observedBody = null; const status = document.getElementById('serhl-status'); if (status) status.remove(); removeGlobalStyles();
+    const body = document.body; if (body && body.classList) { body.classList.remove('serhl-collapse-on'); if (!isSerhlPanelOpen()) body.classList.remove('serhl-dark-on'); }
+    if (typeof _collapseStyleEl !== 'undefined' && _collapseStyleEl) { _collapseStyleEl.remove(); _collapseStyleEl = null; }
   }
 
   function refreshEngineSite() {
@@ -6380,6 +6845,7 @@
     const fingerprint = JSON.stringify(stored.rules || []);
     currentConfig = stored;
     if (fingerprint !== _rulesFingerprint) { _rulesRevision++; _rulesFingerprint = fingerprint; }
+    if (typeof savePrefs === 'function') savePrefs(stored);
     return true;
   }
 
@@ -6387,36 +6853,54 @@
     try { return JSON.stringify(GM_getValue(CONFIG_KEY) ?? null); } catch (e) { return null; }
   }
 
+  function syncPrefsFromStore() {
+    if (_engineSiteSetup || _configLoaded) return false;
+    const prefs = loadPrefs(); let languageChanged = false;
+    for (const k of Object.keys(PREFS_DEFAULTS)) {
+      if (prefs[k] === undefined || prefs[k] === null || currentConfig[k] === prefs[k]) continue;
+      currentConfig[k] = prefs[k]; if (k === 'language') languageChanged = true;
+    }
+    return languageChanged;
+  }
+
+  function refreshAfterPanelClose() {
+    if (_engineSiteSetup || _configLoaded) { checkExternalConfigChange(); return; }
+    if (syncPrefsFromStore()) { try { registerMenu(); } catch (e) {} applyGlobalConfigUi(); }
+  }
+
   function checkExternalConfigChange() {
-    if (document.getElementById('serhl-panel')) return false;
+    if (isSerhlPanelOpen()) return false;
     const storeSignature = getConfigStoreSignature();
     if (_configStoreSignature !== null && storeSignature === _configStoreSignature) return false;
     const prevLanguage = currentConfig.language;
-    if (!adoptStoredConfigIfNewer()) return false; _configStoreSignature = storeSignature; applyGlobalConfigUi(); forceReprocessAll();
+    if (!adoptStoredConfigIfNewer()) { _configStoreSignature = storeSignature; return false; } _configStoreSignature = storeSignature; applyGlobalConfigUi(); forceReprocessAll();
     if (currentConfig.language !== prevLanguage) registerMenu(); return true;
   }
 
   function init() {
-    applyDarkModeClass(); applyUiScale(); applyCollapseMode(); pruneUserSelectors(); _selectorStoreSignature = getSelectorStoreSignature(); _configStoreSignature = getConfigStoreSignature();
-    if (window.matchMedia) {
-      try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyDarkModeClass); } catch (e) {}
-    }
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
-        checkExternalSelectorChange(); checkExternalConfigChange();
-      }
-    });
-
-    registerMenu();
-    exposeDebugApi();
-    ensureUrlWatcher();
-    if (isEngineSite()) {
+    try { pruneUserSelectors(); _selectorStoreSignature = getSelectorStoreSignature(); } catch (e) {}
+    let engineSite = false;
+    try { engineSite = isEngineSite(); } catch (e) { engineSite = false; }
+    if (engineSite) {
       try {
+        if (typeof ensureConfigLoaded === 'function') ensureConfigLoaded();
         ensureEngineSiteSetup();
       } catch (e) {
         console.error('[屏蔽] 引擎站点装配失败:', e);
       }
     }
+    registerMenu();
+    ensureUrlWatcher();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        checkExternalSelectorChange();
+        if (_engineSiteSetup || _configLoaded) checkExternalConfigChange();
+        else if (syncPrefsFromStore()) { try { registerMenu(); } catch (e) {} applyGlobalConfigUi(); }
+      } else if (typeof blockStatsFlush === 'function') {
+        blockStatsFlush();
+      }
+    });
+    window.addEventListener('pagehide', () => { if (typeof blockStatsFlush === 'function') blockStatsFlush(); });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else setTimeout(init, 0);
